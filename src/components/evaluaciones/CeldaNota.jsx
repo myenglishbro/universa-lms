@@ -14,7 +14,8 @@ const valoresDe = (fila, criterios) => valoresDeDetalleRubrica(criterios, fila?.
 
 const aporte = (peso, nota) => (nota == null ? null : Math.round(Number(peso) * Number(nota)) / 100)
 
-function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, setMensaje }) {
+// `navegar` (opcional): { posicion, total, ir(dir) } para pasar al estudiante anterior o siguiente en la misma evaluación.
+function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, setMensaje, navegar }) {
   const { evaluacion, rubrica } = detalle
   // Nivel MCER objetivo del módulo (por su ciclo); sin él, el nivel del salón que provee la matriz; sin ninguno, se muestran los cinco niveles.
   const mcerSalon = useContext(NivelMcerContext)
@@ -43,7 +44,11 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
   const enCurso = useRef(false)
 
   const clave = (u) => claveNota(alumnoId, u)
-  const cambiar = (u, parche) => setEdits((p) => ({ ...p, [clave(u)]: { ...p[clave(u)], ...parche } }))
+  const [sucio, setSucio] = useState(false) // hay algo escrito sin guardar: al cambiar de estudiante se pregunta antes de descartarlo
+  const cambiar = (u, parche) => {
+    setSucio(true)
+    setEdits((p) => ({ ...p, [clave(u)]: { ...p[clave(u)], ...parche } }))
+  }
   const ed = edits[clave(unidad)]
   const fila = filaDe(unidad)
   const publicada = fila?.estado === 'publicada'
@@ -86,9 +91,12 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
     try {
       const r = await fn()
       setMensaje(typeof r === 'string' ? r : ok)
+      setSucio(false)
       await onCambio()
+      return true
     } catch (e) {
       setError(e.message)
+      return false
     } finally {
       enCurso.current = false
       setOcupado(false)
@@ -115,6 +123,17 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
       const p = payload(unidad)
       await servicio.corregirCalificacion(evaluacion.id, { alumnoId, unidad, puntaje: p.puntaje, comentario: p.comentario, detalle: p.detalle, motivo: ed.motivo })
     }, 'Correction saved. It is kept in the history.')
+  const publicar = () =>
+    ejecutar(async () => {
+      await guardar()
+      await servicio.publicarEvaluacion(evaluacion.id, [alumnoId])
+      return 'Grade published: the student can now see it.'
+    }, '')
+  const irA = (dir) => {
+    if (sucio && !window.confirm('You have unsaved changes for this student. Move on and discard them?')) return
+    setMensaje('')
+    navegar.ir(dir)
+  }
   const verHistorial = async () => {
     try {
       const h = await servicio.historialEvaluacion(evaluacion.id)
@@ -163,7 +182,7 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
       ) : (
         <div className="flex items-center gap-3">
           <label htmlFor="nota-directa" className="text-sm font-medium text-slate-700">
-            Nota obtenida (0–100)
+            Grade obtained (0–100)
           </label>
           <input
             id="nota-directa"
@@ -227,7 +246,7 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
         {!esFormative && !porTareas && unidades.length > 1 && (
           <p>
             Accumulated component result: <strong>{promedio == null ? '—' : fmtNota(promedio)}</strong> · {notasUnidades.length} of {lista.length} graded units
-            {completa && promedio != null && <> · aporte {fmtNota(aporte(evaluacion.peso, promedio))} de {fmtNota(evaluacion.peso)}</>}
+            {completa && promedio != null && <> · contribution {fmtNota(aporte(evaluacion.peso, promedio))} of {fmtNota(evaluacion.peso)}</>}
           </p>
         )}
       </div>
@@ -288,6 +307,19 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-2 rounded-b-3xl border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur sm:-mx-7 sm:-mb-6 sm:px-7">
+        {navegar && navegar.total > 1 && (
+          <div className="mr-auto flex items-center gap-1" role="group" aria-label="Student navigation">
+            <Button variant="ghost" className="px-3" disabled={ocupado || navegar.posicion <= 0} onClick={() => irA(-1)} aria-label="Previous student">
+              ←
+            </Button>
+            <span className="text-xs tabular-nums text-slate-500">
+              {navegar.posicion + 1} / {navegar.total}
+            </span>
+            <Button variant="ghost" className="px-3" disabled={ocupado || navegar.posicion >= navegar.total - 1} onClick={() => irA(1)} aria-label="Next student">
+              →
+            </Button>
+          </div>
+        )}
         <Button variant="ghost" onClick={onClose}>
           Close
         </Button>
@@ -301,18 +333,22 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
               <Button variant="secondary" disabled={ocupado} onClick={() => ejecutar(async () => { await guardar() }, 'Draft saved. The student cannot see it yet.')}>
                 Save draft
               </Button>
-              <Button
-                disabled={ocupado}
-                onClick={() =>
-                  ejecutar(async () => {
-                    await guardar()
-                    await servicio.publicarEvaluacion(evaluacion.id, [alumnoId])
-                    return 'Grade published: the student can now see it.'
-                  }, '')
-                }
-              >
+              <Button variant={navegar && navegar.posicion < navegar.total - 1 ? 'secondary' : 'primary'} disabled={ocupado} onClick={publicar}>
                 Publish
               </Button>
+              {navegar && navegar.posicion < navegar.total - 1 && (
+                <Button
+                  disabled={ocupado}
+                  onClick={async () => {
+                    if (await publicar()) {
+                      navegar.ir(1)
+                      setMensaje('Published. Now grading the next student.')
+                    }
+                  }}
+                >
+                  Publish and next student
+                </Button>
+              )}
             </>
           )
         )}
@@ -322,7 +358,7 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
 }
 
 // Contenido del editor (sin ventana): lo usan la ficha de una celda y la ficha del Formative (pestaña «Unidades»).
-export function ContenidoCelda({ evaluacionId, alumnoId, servicio = servicioReal, onClose, onCambio }) {
+export function ContenidoCelda({ evaluacionId, alumnoId, servicio = servicioReal, onClose, onCambio, navegar }) {
   const cargar = useCallback(() => servicio.detalleEvaluacion(evaluacionId), [servicio, evaluacionId])
   const detalle = useCarga(cargar, null)
   const [version, setVersion] = useState(0)
@@ -335,14 +371,14 @@ export function ContenidoCelda({ evaluacionId, alumnoId, servicio = servicioReal
   if (detalle.error) return <p className="text-sm text-red-600">Could not open the assessment: {detalle.error}</p>
   if (detalle.cargando || !detalle.datos) return <p className="py-4 text-sm text-slate-400">Loading…</p>
   if (!detalle.datos.alumnos.some((a) => a.alumno_id === alumnoId)) return <p className="text-sm text-slate-500">This student is no longer in the classroom.</p>
-  return <Formulario key={version} detalle={detalle.datos} alumnoId={alumnoId} servicio={servicio} onCambio={refrescar} onClose={onClose} mensaje={mensaje} setMensaje={setMensaje} />
+  return <Formulario key={`${version}|${alumnoId}`} navegar={navegar} detalle={detalle.datos} alumnoId={alumnoId} servicio={servicio} onCambio={refrescar} onClose={onClose} mensaje={mensaje} setMensaje={setMensaje} />
 }
 
 // Editor de una celda de la matriz (un estudiante en una evaluación): nota directa o rúbrica, por unidad si corresponde.
-export default function CeldaNota({ evaluacionId, alumnoId, titulo, servicio = servicioReal, onClose, onCambio }) {
+export default function CeldaNota({ evaluacionId, alumnoId, titulo, servicio = servicioReal, onClose, onCambio, navegar }) {
   return (
-    <Modal title={String(titulo ?? '').split(' · ')[0]} subtitulo={String(titulo ?? '').split(' · ').slice(1).join(' · ')} onClose={onClose} wide="2xl">
-      <ContenidoCelda evaluacionId={evaluacionId} alumnoId={alumnoId} servicio={servicio} onClose={onClose} onCambio={onCambio} />
+    <Modal title={String(titulo ?? '').split(' · ')[0]} subtitulo={String(titulo ?? '').split(' · ').slice(1).join(' · ')} onClose={onClose} wide="full">
+      <ContenidoCelda evaluacionId={evaluacionId} alumnoId={alumnoId} servicio={servicio} onClose={onClose} onCambio={onCambio} navegar={navegar} />
     </Modal>
   )
 }

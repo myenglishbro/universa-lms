@@ -42,6 +42,15 @@ export function CampoNivel({ c, etiqueta, enGrupo = false, valor, onCambiar, des
   const sinExpectativas = !!mcer && !!c.niveles_mcer && expectativas.length === 0
   const elegir = (n) => onCambiar(c.id, nivel === n ? '' : puntajeDeNivel(c, n))
   const teclas = (ev, n) => {
+    // Teclear 0–5 elige el nivel y pasa al criterio siguiente: se califica toda la rúbrica sin mouse.
+    if (/^[0-5]$/.test(ev.key)) {
+      ev.preventDefault()
+      onCambiar(c.id, puntajeDeNivel(c, Number(ev.key)))
+      const grupos = [...document.querySelectorAll('[role="radiogroup"][data-rubrica]')]
+      const i = grupos.indexOf(ev.currentTarget.parentElement)
+      grupos[i + 1]?.querySelector('button[tabindex="0"]')?.focus()
+      return
+    }
     const paso = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0
     if (!paso) return
     ev.preventDefault()
@@ -65,7 +74,7 @@ export function CampoNivel({ c, etiqueta, enGrupo = false, valor, onCambiar, des
         </div>
       </div>
 
-      <div role="radiogroup" aria-label={`${c.nombre}${etiquetaSufijo}`} className="mt-3 grid grid-cols-6 gap-2" onMouseLeave={() => setPrevio(null)}>
+      <div role="radiogroup" data-rubrica aria-label={`${c.nombre}${etiquetaSufijo}`} className="mt-3 grid grid-cols-6 gap-2" onMouseLeave={() => setPrevio(null)}>
         {NIVELES_RUBRICA.map((n) => {
           const activo = nivel === n.nivel
           return (
@@ -101,7 +110,7 @@ export function CampoNivel({ c, etiqueta, enGrupo = false, valor, onCambiar, des
             {adaptarNivel(banda.descripcion, mcer)}
           </>
         ) : (
-          'Point at a level to read its descriptor, then click to choose it. Empty = pending, never zero.'
+          'Point at a level to read its descriptor, then click to choose it (or type 0–5 to choose and jump to the next criterion). Empty = pending, never zero.'
         )}
       </p>
 
@@ -190,7 +199,7 @@ function AvanceRubrica({ criterios, valores }) {
   const suma = criterios.reduce((s, c) => s + (valores?.[c.id] !== '' && valores?.[c.id] != null && !Number.isNaN(Number(valores[c.id])) ? Number(valores[c.id]) : 0), 0)
   const completo = hechos === criterios.length && criterios.length > 0
   return (
-    <div className="sticky top-[4.75rem] z-10 mb-3 rounded-2xl border border-brand-100 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur" role="status" aria-live="polite">
+    <div className="sticky top-[var(--sticky-top,4.75rem)] z-10 mb-3 rounded-2xl border border-brand-100 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur" role="status" aria-live="polite">
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="font-medium text-slate-700">
           {completo ? '✓ All criteria graded' : `${hechos} of ${criterios.length} criteria graded`}
@@ -286,7 +295,7 @@ export default function CriteriosRubrica({ criterios, valores, onCambiar, deshab
       )}
       <div className={conNiveles && criterios.length >= 3 ? 'gap-5 @3xl:grid @3xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)] @3xl:items-start' : ''}>
       {conNiveles && criterios.length >= 3 && (
-        <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm @3xl:sticky @3xl:top-40 @3xl:mb-0">
+        <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm @3xl:sticky @3xl:top-[calc(var(--sticky-top,4.75rem)+5.25rem)] @3xl:mb-0">
           <p className="mb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-400">Student profile</p>
           <RadarRubrica criterios={criterios} valores={valores} />
         </div>

@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import ConfirmarPublicar from './ConfirmarPublicar'
 import { PropuestaModulo } from '../ejercicios/FormativePropuesta'
 import useCarga from '../../hooks/useCarga'
 import { NIVELES_RUBRICA, criteriosDeUnidad, esPorNiveles, fmtNota, nivelDePuntaje, notaRubrica, puntajeDeNivel, valoresDeDetalleRubrica } from '../../lib/evaluaciones'
@@ -9,17 +10,7 @@ import { formatFecha } from '../../lib/salones'
 import * as servicioReal from '../../services/evaluaciones'
 import * as servicioEjercicios from '../../services/ejercicios'
 
-// Selector de nivel 0–5: lo bastante ancho para leer «4 · Achieved» o «0 · Not demonstrated» completo; el color indica el nivel.
-const claseSelectNivel = 'w-44 rounded-xl border px-2.5 py-2 text-left text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:opacity-70'
-const TONO_NIVEL = {
-  vacio: 'border-slate-300 bg-white text-slate-500',
-  0: 'border-rose-200 bg-rose-50 text-rose-800',
-  1: 'border-orange-200 bg-orange-50 text-orange-800',
-  2: 'border-amber-200 bg-amber-50 text-amber-800',
-  3: 'border-sky-200 bg-sky-50 text-sky-800',
-  4: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  5: 'border-brand-300 bg-brand-100 text-brand-800',
-}
+// Botones de nivel 0–5; el color indica el nivel elegido.
 const claseInput = 'w-20 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-right text-sm font-semibold tabular-nums focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:bg-slate-50 disabled:text-slate-500'
 
 const iniciales = (nombre) =>
@@ -42,18 +33,69 @@ function Estado({ clase, punto, children }) {
 function irAlSiguiente(e, tabla) {
   if (e.key !== 'Enter') return
   e.preventDefault()
-  const col = e.target.dataset.col
-  const fila = Number(e.target.dataset.fila)
-  const sig = tabla.current?.querySelector(`input[data-col="${col}"][data-fila="${fila + 1}"]:not(:disabled)`)
+  const col = e.currentTarget.dataset.col
+  const fila = Number(e.currentTarget.dataset.fila)
+  const sig = tabla.current?.querySelector(`[data-col="${col}"][data-fila="${fila + 1}"]:not(:disabled):not([aria-disabled="true"])`)
   if (sig) sig.focus()
 }
 
+// Un criterio por niveles: seis botones 0–5. Con el foco en el grupo se puede teclear la cifra (0–5; Supr/Retroceso la borra),
+// Tab pasa al criterio siguiente y Enter baja al mismo criterio del estudiante siguiente.
+const COLOR_BOTON = { 0: 'bg-rose-600', 1: 'bg-orange-500', 2: 'bg-amber-500', 3: 'bg-sky-600', 4: 'bg-emerald-600', 5: 'bg-brand-600' }
+function NivelesBotones({ criterio, valor, columna, fila, nombre, deshabilitado, onElegir, onKeyDown }) {
+  const actual = nivelDePuntaje(criterio, valor)
+  const etiqueta = actual == null ? null : NIVELES_RUBRICA[actual]?.etiqueta
+  return (
+    <div>
+      <div
+        role="radiogroup"
+        aria-label={nombre}
+        aria-disabled={deshabilitado || undefined}
+        tabIndex={deshabilitado ? -1 : 0}
+        data-col={columna}
+        data-fila={fila}
+        onKeyDown={(e) => {
+          if (!deshabilitado && /^[0-5]$/.test(e.key)) {
+            e.preventDefault()
+            onElegir(Number(e.key))
+          } else if (!deshabilitado && (e.key === 'Delete' || e.key === 'Backspace')) {
+            e.preventDefault()
+            onElegir('')
+          } else onKeyDown(e)
+        }}
+        className="inline-flex gap-1 rounded-xl p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+      >
+        {NIVELES_RUBRICA.map((nv) => {
+          const on = actual === nv.nivel
+          return (
+            <button
+              key={nv.nivel}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              tabIndex={-1}
+              disabled={deshabilitado}
+              title={`${nv.nivel} · ${nv.etiqueta}`}
+              onClick={() => onElegir(on ? '' : nv.nivel)}
+              className={`h-8 w-8 rounded-lg border text-sm font-semibold tabular-nums transition disabled:cursor-not-allowed ${on ? `${COLOR_BOTON[nv.nivel]} border-transparent text-white shadow-sm` : 'border-slate-300 bg-white text-slate-500 hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60'}`}
+            >
+              {nv.nivel}
+            </button>
+          )
+        })}
+      </div>
+      <span className="mt-0.5 block h-3.5 pl-1 text-[10px] leading-none text-slate-400">{etiqueta ?? ''}</span>
+    </div>
+  )
+}
+
 // ---- Notas directas (Test, SPARK…) y con rúbrica (Writing, Project): una fila por estudiante ----
-function CapturaNotas({ evaluacionId, unidad, servicio, onCambio }) {
+function CapturaNotas({ evaluacionId, unidad, servicio, onCambio, edits, setEdits }) {
   const cargar = useCallback(() => servicio.detalleEvaluacion(evaluacionId), [servicio, evaluacionId])
   const detalle = useCarga(cargar, null)
-  const [edits, setEdits] = useState({}) // alumnoId → { puntaje } | { valores }
+  // `edits` (alumnoId → { puntaje } | { valores }) vive en el padre: al cambiar de unidad o componente lo escrito no se pierde.
   const [aviso, setAviso] = useState('')
+  const [confirmar, setConfirmar] = useState(false)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const enCurso = useRef(false)
@@ -127,6 +169,7 @@ function CapturaNotas({ evaluacionId, unidad, servicio, onCambio }) {
     return `${ids.length} grade(s) published. Students without a grade remain pending.`
   }
 
+  const porPublicar = alumnos.filter((a) => !publicada(a) && nota(a) != null).length
   const sinNota = alumnos.filter((a) => !publicada(a) && nota(a) == null).length
   const nSinGuardar = alumnos.filter((a) => !publicada(a) && cambiada(a)).length
   const nPublicadas = alumnos.filter(publicada).length
@@ -172,24 +215,17 @@ function CapturaNotas({ evaluacionId, unidad, servicio, onCambio }) {
                     criterios.map((c, j) => (
                       <td key={c.id} className={`border-b border-slate-100 px-2 py-3 ${fondo}`}>
                         {esPorNiveles(c) ? (
-                          // Criterio por niveles 0–5: la captura rápida elige el nivel; los puntos salen solos (nivel ÷ 5 × peso).
-                          <select
-                            className={`${claseSelectNivel} ${TONO_NIVEL[nivelDePuntaje(c, actual(a).valores[c.id])] ?? TONO_NIVEL.vacio}`}
-                            data-col={`c${j}`}
-                            data-fila={i}
-                            aria-label={`${c.nombre} for ${a.nombre}`}
-                            disabled={bloqueada || ocupado}
-                            value={nivelDePuntaje(c, actual(a).valores[c.id]) ?? ''}
-                            onChange={(e) => poner(a, { valores: { ...actual(a).valores, [c.id]: e.target.value === '' ? '' : puntajeDeNivel(c, e.target.value) } })}
+                          // Criterio por niveles 0–5: botones 0–5 (o teclear la cifra); los puntos salen solos (nivel ÷ 5 × peso).
+                          <NivelesBotones
+                            criterio={c}
+                            valor={actual(a).valores[c.id]}
+                            columna={`c${j}`}
+                            fila={i}
+                            nombre={`${c.nombre} for ${a.nombre}`}
+                            deshabilitado={bloqueada || ocupado}
+                            onElegir={(nv) => poner(a, { valores: { ...actual(a).valores, [c.id]: nv === '' ? '' : puntajeDeNivel(c, nv) } })}
                             onKeyDown={(e) => irAlSiguiente(e, tabla)}
-                          >
-                            <option value="">— Select —</option>
-                            {NIVELES_RUBRICA.map((nv) => (
-                              <option key={nv.nivel} value={nv.nivel}>
-                                {nv.nivel} · {nv.etiqueta}
-                              </option>
-                            ))}
-                          </select>
+                          />
                         ) : (
                           <input
                             type="number"
@@ -258,20 +294,33 @@ function CapturaNotas({ evaluacionId, unidad, servicio, onCambio }) {
           <Button variant="secondary" disabled={ocupado || pendientesGuardar.length === 0} onClick={() => ejecutar(() => guardar(false))}>
             Save drafts
           </Button>
-          <Button disabled={ocupado} onClick={() => ejecutar(() => guardar(true))}>
+          <Button disabled={ocupado} onClick={() => (porPublicar > 0 ? setConfirmar(true) : ejecutar(() => guardar(true)))}>
             Save and publish completed ones
           </Button>
         </div>
       </div>
+      {confirmar && (
+        <ConfirmarPublicar
+          publicar={porPublicar}
+          pendientes={sinNota}
+          ocupado={ocupado}
+          onClose={() => setConfirmar(false)}
+          onConfirmar={async () => {
+            await ejecutar(() => guardar(true))
+            setConfirmar(false)
+          }}
+        />
+      )}
     </div>
   )
 }
 
 // ---- Participación: estudiantes × clases ya realizadas; un clic por casilla y «todos cumplieron» por clase ----
-function CapturaParticipacion({ evaluacionId, servicio, onCambio }) {
+function CapturaParticipacion({ evaluacionId, servicio, onCambio, edits, setEdits }) {
   const cargar = useCallback(() => servicio.participacionDetalle(evaluacionId), [servicio, evaluacionId])
   const detalle = useCarga(cargar, null)
-  const [edits, setEdits] = useState({}) // `${alumnoId}|${sesionId}` → true | false | null
+  // `edits` (`${alumnoId}|${sesionId}` → true | false | null) vive en el padre para no perderse al cambiar de componente.
+  const [confirmar, setConfirmar] = useState(false)
   const [aviso, setAviso] = useState('')
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -317,6 +366,23 @@ function CapturaParticipacion({ evaluacionId, servicio, onCambio }) {
   const guardar = async () => {
     if (cambios.length) await servicio.guardarParticipacion(evaluacion.id, cambios)
   }
+  const listos = alumnos.filter((a) => editable(a) && completa(a)).map((a) => a.alumno_id)
+  const publicarListos = () =>
+    ejecutar(async () => {
+      await guardar()
+      if (listos.length === 0) return 'No student has all classes recorded yet.'
+      await servicio.publicarParticipacion(evaluacion.id, listos)
+      return `Participation published for ${listos.length} student(s).`
+    })
+  // Flechas: se mueve entre casillas (filas = estudiantes, columnas = clases); la barra espaciadora o Enter alterna la casilla.
+  const moverCasilla = (e) => {
+    const d = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }[e.key]
+    if (!d) return
+    e.preventDefault()
+    const f = Number(e.currentTarget.dataset.fila) + d[0]
+    const c = Number(e.currentTarget.dataset.col) + d[1]
+    e.currentTarget.closest('table')?.querySelector(`button[data-fila="${f}"][data-col="${c}"]:not(:disabled)`)?.focus()
+  }
 
   return (
     <div className="space-y-3">
@@ -342,7 +408,7 @@ function CapturaParticipacion({ evaluacionId, servicio, onCambio }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {alumnos.map((a) => (
+            {alumnos.map((a, fi) => (
               <tr key={a.alumno_id}>
                 <td className="px-3 py-2">
                   <span className="flex items-center gap-3">
@@ -350,7 +416,7 @@ function CapturaParticipacion({ evaluacionId, servicio, onCambio }) {
                     <span className="min-w-[8rem] text-sm font-medium text-slate-900">{a.nombre}</span>
                   </span>
                 </td>
-                {sesiones.map((s) => {
+                {sesiones.map((s, ci) => {
                   const m = marca(a, s)
                   const texto = !s.hecha ? '·' : m === true ? '✓' : m === false ? '✗' : '?'
                   return (
@@ -359,6 +425,9 @@ function CapturaParticipacion({ evaluacionId, servicio, onCambio }) {
                         type="button"
                         aria-label={`Class ${s.numero} for ${a.nombre}: ${!s.hecha ? 'not held yet' : m === true ? 'met' : m === false ? 'did not meet' : 'pending'}`}
                         disabled={!s.hecha || !editable(a) || ocupado}
+                        data-fila={fi}
+                        data-col={ci}
+                        onKeyDown={moverCasilla}
                         onClick={() => setEdits((p) => ({ ...p, [k(a, s)]: ciclo(m) }))}
                         className={`h-9 w-9 rounded-xl border text-sm font-semibold transition disabled:opacity-40 ${m === true ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : m === false ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 text-slate-400 hover:border-brand-400 hover:bg-brand-50'}`}
                       >
@@ -373,28 +442,29 @@ function CapturaParticipacion({ evaluacionId, servicio, onCambio }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-500">Tap a box to cycle it: ? pending → ✓ met → ✗ did not meet. A pending box never counts as “did not meet”. To change a published participation use its record (with a reason).</p>
+      <p className="text-xs text-slate-500">Tap a box (or press Space) to cycle it: ? pending → ✓ met → ✗ did not meet; the arrow keys move between boxes. A pending box never counts as “did not meet”. To change a published participation use its record (with a reason).</p>
       {aviso && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800" role="status">{aviso}</p>}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" disabled={ocupado || cambios.length === 0} onClick={() => ejecutar(async () => { await guardar(); return 'Participation saved. Students cannot see it yet.' })}>
           Save
         </Button>
-        <Button
-          disabled={ocupado}
-          onClick={() =>
-            ejecutar(async () => {
-              await guardar()
-              const ids = alumnos.filter((a) => editable(a) && completa(a)).map((a) => a.alumno_id)
-              if (ids.length === 0) return 'No student has all classes recorded yet.'
-              await servicio.publicarParticipacion(evaluacion.id, ids)
-              return `Participation published for ${ids.length} student(s).`
-            })
-          }
-        >
+        <Button disabled={ocupado} onClick={() => (listos.length > 0 ? setConfirmar(true) : publicarListos())}>
           Save and publish completed ones
         </Button>
       </div>
+      {confirmar && (
+        <ConfirmarPublicar
+          publicar={listos.length}
+          pendientes={alumnos.filter((a) => editable(a) && !completa(a)).length}
+          ocupado={ocupado}
+          onClose={() => setConfirmar(false)}
+          onConfirmar={async () => {
+            await publicarListos()
+            setConfirmar(false)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -416,6 +486,7 @@ function Pildoras({ etiqueta, opciones, valor, onCambio }) {
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${on ? 'bg-brand-600 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300'}`}
             >
               {o.texto}
+              {o.aviso && <span title="Unsaved changes" className="h-2 w-2 rounded-full bg-amber-400 ring-2 ring-white/70" />}
               {o.nota && <span className={`text-[11px] ${on ? 'text-white/80' : 'text-slate-400'}`}>{o.nota}</span>}
             </button>
           )
@@ -426,13 +497,36 @@ function Pildoras({ etiqueta, opciones, valor, onCambio }) {
 }
 
 // Captura rápida: se elige módulo y componente y se llena toda la lista de estudiantes de una vez.
-function Captura({ datos, servicio, onCambio }) {
+function Captura({ datos, servicio, onCambio, inicial }) {
   const modulos = datos.modulos.filter((m) => m.evaluaciones?.length)
-  const [moduloId, setModuloId] = useState(modulos[0]?.id ?? '')
+  const [moduloId, setModuloId] = useState(inicial?.moduloId ?? modulos[0]?.id ?? '')
   const modulo = modulos.find((m) => m.id === moduloId) ?? modulos[0]
-  const [evalId, setEvalId] = useState('')
+  const [evalId, setEvalId] = useState(inicial?.evalId ?? '')
   const ev = modulo?.evaluaciones.find((e) => e.id === evalId) ?? modulo?.evaluaciones[0]
   const [unidad, setUnidad] = useState('')
+  // Lo escrito sin guardar se conserva al cambiar de módulo, componente o unidad (clave = componente|unidad) y se avisa antes de cerrar la página.
+  const [borradores, setBorradores] = useState({})
+  const hayCambios = Object.values(borradores).some((b) => b && Object.keys(b).length > 0)
+  useEffect(() => {
+    if (!hayCambios) return undefined
+    const aviso = (e) => e.preventDefault()
+    window.addEventListener('beforeunload', aviso)
+    return () => window.removeEventListener('beforeunload', aviso)
+  }, [hayCambios])
+  const setDe = (clave) => (fn) => setBorradores((b) => ({ ...b, [clave]: typeof fn === 'function' ? fn(b[clave] ?? {}) : fn }))
+  // Avance de cada componente: notas publicadas sobre estudiantes a los que aplica.
+  const avance = (e) => {
+    let pub = 0
+    let total = 0
+    for (const a of datos.alumnos) {
+      const est = a.celdas[e.id]?.estado
+      if (est === 'sin_clases') continue
+      total++
+      if (est === 'publicada') pub++
+    }
+    return total ? `${pub}/${total}` : ''
+  }
+  const sinGuardar = (e) => Object.entries(borradores).some(([k, v]) => k.startsWith(`${e.id}|`) && v && Object.keys(v).length > 0)
   if (!modulo) return <p className="text-sm text-slate-500">There are no components to record.</p>
   // En el Formative la participación por clase es una «parte» más, junto a las 3 unidades.
   const PARTE_PARTICIPACION = '__participacion'
@@ -446,29 +540,29 @@ function Captura({ datos, servicio, onCambio }) {
         {modulos.length > 1 && (
           <Pildoras etiqueta="Module" valor={modulo.id} onCambio={(id) => { setModuloId(id); setEvalId('') }} opciones={modulos.map((m) => ({ id: m.id, texto: m.nombre }))} />
         )}
-        <Pildoras etiqueta="Component" valor={ev.id} onCambio={setEvalId} opciones={modulo.evaluaciones.map((e) => ({ id: e.id, texto: e.nombre, nota: `${fmtNota(e.peso)} pts` }))} />
+        <Pildoras etiqueta="Component" valor={ev.id} onCambio={setEvalId} opciones={modulo.evaluaciones.map((e) => ({ id: e.id, texto: e.nombre, nota: `${fmtNota(e.peso)} pts · ${avance(e)} published`, aviso: sinGuardar(e) }))} />
         {unidades.length > 0 && ev.tipo !== 'participacion' && (
           <Pildoras etiqueta={conParticipacion ? 'Part' : 'Unit'} valor={u} onCambio={setUnidad} opciones={unidades.map((x) => ({ id: x, texto: x === PARTE_PARTICIPACION ? 'Participation per class' : x }))} />
         )}
       </div>
       {esParticipacion ? (
-        <CapturaParticipacion key={ev.id} evaluacionId={ev.id} servicio={servicio} onCambio={onCambio} />
+        <CapturaParticipacion key={ev.id} evaluacionId={ev.id} servicio={servicio} onCambio={onCambio} edits={borradores[`${ev.id}|p`] ?? {}} setEdits={setDe(`${ev.id}|p`)} />
       ) : ev.tipo === 'formative' ? (
         // La nota de una unidad del Formative sale de sus 5 elementos: se capturan aquí (0–100) y la unidad se calcula y publica sola.
         <PropuestaModulo key={ev.id} evaluacionId={ev.id} unidad={u} servicio={servicio.propuestaFormative ? servicio : servicioEjercicios} compacto onCambio={onCambio} />
       ) : (
-        <CapturaNotas key={`${ev.id}|${u}`} evaluacionId={ev.id} unidad={u} servicio={servicio} onCambio={onCambio} />
+        <CapturaNotas key={`${ev.id}|${u}`} evaluacionId={ev.id} unidad={u} servicio={servicio} onCambio={onCambio} edits={borradores[`${ev.id}|${u}`] ?? {}} setEdits={setDe(`${ev.id}|${u}`)} />
       )}
     </Card>
   )
 }
 
-export default function CapturaRapida({ salonId, servicio = servicioReal }) {
+export default function CapturaRapida({ salonId, servicio = servicioReal, inicial = null }) {
   const cargar = useCallback(() => servicio.matrizSalon(salonId), [servicio, salonId])
   const { datos, cargando, error, recargar } = useCarga(cargar, null)
   if (error) return <p className="text-sm text-red-600">Could not load the classroom: {error}</p>
   if (cargando && !datos) return <p className="py-6 text-center text-sm text-slate-500">Loading…</p>
   if (!datos || datos.modulos.length === 0) return <p className="text-sm text-slate-500">This classroom has no assessment modules yet. Administration sets them up.</p>
   if (datos.alumnos.length === 0) return <p className="text-sm text-slate-500">There are no students enrolled in this classroom.</p>
-  return <Captura datos={datos} servicio={servicio} onCambio={recargar} />
+  return <Captura datos={datos} servicio={servicio} onCambio={recargar} inicial={inicial} />
 }

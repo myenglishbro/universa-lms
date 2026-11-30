@@ -24,7 +24,7 @@ const FILTROS = [
 
 // Clases del calendario con su estado de registro, avance por sesiones y resumen por estudiante.
 // Lo usan el docente asignado (portal) y la administración (detalle del salón): mismas funciones, mismas reglas.
-export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, portal = portalReal, onCambio, puedeMarcar = false }) {
+export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, portal = portalReal, onCambio, puedeMarcar = false, compacto = false }) {
   const cargarClases = useCallback(() => servicio.clasesDelSalon(salonId), [servicio, salonId])
   const cargarProgreso = useCallback(() => servicio.progresoDelSalon(salonId), [servicio, salonId])
   const cargarResumen = useCallback(() => servicio.resumenDelSalon(salonId), [servicio, salonId])
@@ -69,6 +69,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
 
   return (
     <div className="space-y-6">
+      {!compacto && (
       <Card className="p-5">
         <h2 className="mb-3 text-base font-semibold text-slate-900">Classroom progress</h2>
         {progreso.error ? (
@@ -79,6 +80,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
           <p className="text-sm text-slate-400">Loading…</p>
         )}
       </Card>
+      )}
 
       {puedeMarcar && !marcas.cargando && marcas.datos === null && (
         <p role="alert" className="rounded-xl bg-peach-50 px-4 py-3 text-sm text-peach-800">
@@ -183,6 +185,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
         )}
       </Card>
 
+      {!compacto && (
       <Card>
         <div className="border-b border-slate-200 px-4 py-3">
           <h2 className="text-base font-semibold text-slate-900">Attendance by student</h2>
@@ -220,6 +223,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
           </div>
         )}
       </Card>
+      )}
 
       {abierta && (
         <RegistroClase

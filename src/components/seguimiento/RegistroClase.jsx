@@ -8,21 +8,31 @@ import { agruparContenido } from '../../lib/recursos'
 import { formatFecha } from '../../lib/salones'
 import * as asistenciaReal from '../../services/asistencia'
 import * as portalReal from '../../services/portal'
+import * as evaluacionesReal from '../../services/evaluaciones'
 
 const colorActivo = { presente: 'bg-brand-600 text-white', ausente: 'bg-rose-600 text-white', tardanza: 'bg-peach-500 text-white', justificado: 'bg-slate-600 text-white' }
 
-function Formulario({ detalle, lecciones, onGuardar, onClose }) {
+// Participación de esta clase (si el módulo la evalúa): pendiente → cumplió → no cumplió → pendiente. Pendiente nunca cuenta como «no cumplió».
+const cicloMarca = (v) => (v === null ? true : v === true ? false : null)
+
+function Formulario({ detalle, lecciones, participacion, sesionId, onGuardar, onClose }) {
   const { sesion } = detalle
   const [estados, setEstados] = useState(() => Object.fromEntries(detalle.alumnos.map((a) => [a.alumno_id, a.estado ?? 'presente'])))
   const [tema, setTema] = useState(detalle.tema ?? '')
   const [obs, setObs] = useState(detalle.observaciones ?? '')
   const [materiales, setMateriales] = useState(() => new Set(detalle.materiales))
+  const filaPart = (id) => participacion?.alumnos.find((x) => x.alumno_id === id)
+  const [marcas, setMarcas] = useState(() => Object.fromEntries(detalle.alumnos.map((a) => [a.alumno_id, filaPart(a.alumno_id)?.marcas?.[sesionId] ?? null])))
+  // Editable: la participación del estudiante no está publicada y no estuvo justificado en esta clase.
+  const editaPart = (a) => !!participacion && !filaPart(a.alumno_id)?.publicada && estados[a.alumno_id] !== 'justificado'
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const enCurso = useRef(false)
   const editando = sesion.registrada
 
   const marcarTodos = () => setEstados(Object.fromEntries(detalle.alumnos.map((a) => [a.alumno_id, 'presente'])))
+  const todosParticiparon = () =>
+    setMarcas((prev) => Object.fromEntries(detalle.alumnos.map((a) => [a.alumno_id, editaPart(a) && prev[a.alumno_id] === null && estados[a.alumno_id] !== 'ausente' ? true : prev[a.alumno_id]])))
   const alternar = (id) =>
     setMateriales((prev) => {
       const nuevo = new Set(prev)
@@ -43,6 +53,14 @@ function Formulario({ detalle, lecciones, onGuardar, onClose }) {
         tema: tema.trim(),
         observaciones: obs.trim(),
         materiales: [...materiales],
+        participacion: participacion
+          ? {
+              evaluacionId: participacion.evaluacion.id,
+              filas: detalle.alumnos
+                .filter((a) => editaPart(a) && marcas[a.alumno_id] !== (filaPart(a.alumno_id)?.marcas?.[sesionId] ?? null))
+                .map((a) => ({ alumnoId: a.alumno_id, sesionId, cumplio: marcas[a.alumno_id] })),
+            }
+          : null,
       })
     } catch (err) {
       setError(err.message)
@@ -62,9 +80,16 @@ function Formulario({ detalle, lecciones, onGuardar, onClose }) {
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900">Attendance</h3>
           {detalle.alumnos.length > 0 && (
-            <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={marcarTodos}>
-              Mark all present
-            </Button>
+            <div className="flex flex-wrap gap-1">
+              <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={marcarTodos}>
+                Mark all present
+              </Button>
+              {participacion && (
+                <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={todosParticiparon}>
+                  Everyone present participated
+                </Button>
+              )}
+            </div>
           )}
         </div>
         {detalle.alumnos.length === 0 ? (
@@ -93,6 +118,18 @@ function Formulario({ detalle, lecciones, onGuardar, onClose }) {
                     )
                   })}
                 </div>
+                {participacion && (
+                  <button
+                    type="button"
+                    disabled={!editaPart(a)}
+                    onClick={() => setMarcas((prev) => ({ ...prev, [a.alumno_id]: cicloMarca(prev[a.alumno_id]) }))}
+                    aria-label={`Participation of ${a.nombre}: ${marcas[a.alumno_id] === true ? 'met' : marcas[a.alumno_id] === false ? 'did not meet' : 'pending'}`}
+                    title={filaPart(a.alumno_id)?.publicada ? 'Participation already published: correct it from Assessments' : estados[a.alumno_id] === 'justificado' ? 'Excused: this class does not count' : 'Participation in this class (tap to change)'}
+                    className={`min-w-[5.5rem] rounded-md border px-2 py-1.5 text-xs font-medium disabled:opacity-40 ${marcas[a.alumno_id] === true ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : marcas[a.alumno_id] === false ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50'}`}
+                  >
+                    Particip. {marcas[a.alumno_id] === true ? '✓' : marcas[a.alumno_id] === false ? '✗' : '?'}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -106,7 +143,7 @@ function Formulario({ detalle, lecciones, onGuardar, onClose }) {
           <input className={inputClass} value={tema} maxLength={300} onChange={(e) => setTema(e.target.value)} placeholder="E.g.: Present simple, daily routines" />
         </label>
         <label className="block">
-          <span className="mb-1 block text-sm font-medium text-slate-700">Observaciones (solo las ven docentes y administración)</span>
+          <span className="mb-1 block text-sm font-medium text-slate-700">Notes (only teachers and administration can see them)</span>
           <textarea className={inputClass} rows={2} value={obs} maxLength={3000} onChange={(e) => setObs(e.target.value)} />
         </label>
       </section>
@@ -122,7 +159,7 @@ function Formulario({ detalle, lecciones, onGuardar, onClose }) {
                 <label className="flex items-center gap-2 text-sm text-slate-700">
                   <input type="checkbox" checked={materiales.has(l.id)} onChange={() => alternar(l.id)} />
                   <span className="truncate">{l.titulo}</span>
-                  {l.oculta && <span className="text-xs text-slate-400">(oculta)</span>}
+                  {l.oculta && <span className="text-xs text-slate-400">(hidden)</span>}
                 </label>
               </li>
             ))}
@@ -144,13 +181,25 @@ function Formulario({ detalle, lecciones, onGuardar, onClose }) {
 }
 
 // Registro rápido de una clase: asistencia (todos presentes por defecto), tema y materiales ya publicados.
-export default function RegistroClase({ sesionId, salonId, titulo, onClose, onGuardado, servicio = asistenciaReal, portal = portalReal }) {
+export default function RegistroClase({ sesionId, salonId, titulo, onClose, onGuardado, servicio = asistenciaReal, portal = portalReal, evaluaciones = evaluacionesReal }) {
   const cargar = useCallback(() => servicio.sesionRegistro(sesionId), [servicio, sesionId])
   const cargarMateriales = useCallback(() => portal.contenidoDelCurso(salonId).then(agruparContenido), [portal, salonId])
   const detalle = useCarga(cargar, null)
+  // Participación de esta clase: si algún componente del salón la evalúa y cubre esta sesión. Es un extra: si no se puede consultar, simplemente no aparece.
+  const cargarParticipacion = useCallback(async () => {
+    try {
+      const m = await evaluaciones.matrizSalon(salonId)
+      const candidatas = m.modulos.flatMap((mod) => mod.evaluaciones).filter((e) => e.tipo === 'participacion' || (e.tipo === 'formative' && Number(e.peso_participacion) > 0))
+      const detalles = await Promise.all(candidatas.map((e) => evaluaciones.participacionDetalle(e.id).catch(() => null)))
+      return detalles.find((d) => d && d.sesiones.some((x) => x.id === sesionId)) ?? null
+    } catch {
+      return null
+    }
+  }, [evaluaciones, salonId, sesionId])
+  const participacion = useCarga(cargarParticipacion, null)
   const contenido = useCarga(cargarMateriales, [])
   const lecciones = useMemo(() => contenido.datos.flatMap((s) => s.lecciones), [contenido.datos])
-  const listo = detalle.datos && !contenido.cargando
+  const listo = detalle.datos && !contenido.cargando && !participacion.cargando
 
   return (
     <Modal title={titulo} onClose={onClose} wide>
@@ -164,9 +213,18 @@ export default function RegistroClase({ sesionId, salonId, titulo, onClose, onGu
           <Formulario
             detalle={detalle.datos}
             lecciones={lecciones}
+            participacion={participacion.datos}
+            sesionId={sesionId}
             onClose={onClose}
             onGuardar={async (v) => {
               await servicio.registrarClase(sesionId, v)
+              if (v.participacion?.filas.length) {
+                try {
+                  await evaluaciones.guardarParticipacion(v.participacion.evaluacionId, v.participacion.filas)
+                } catch (e) {
+                  throw new Error(`Attendance was saved, but participation was not: ${e.message}`)
+                }
+              }
               await onGuardado?.()
               onClose()
             }}

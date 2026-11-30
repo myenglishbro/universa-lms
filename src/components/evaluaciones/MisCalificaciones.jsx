@@ -98,6 +98,20 @@ export default function MisCalificaciones({ salonId, servicio = servicioReal }) 
               </p>
             </div>
           )}
+          {datos.modulos.some((m) => !m.sin_plantilla && m.parcial && m.faltan?.length > 0) && (
+            <div className="rounded-xl bg-peach-50 px-4 py-3 text-sm text-peach-800">
+              <p className="font-semibold">Still to come</p>
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {datos.modulos
+                  .filter((m) => !m.sin_plantilla && m.parcial && m.faltan?.length > 0)
+                  .map((m) => (
+                    <li key={m.modulo_id}>
+                      <strong>{m.nombre}:</strong> {textoFaltan(m.faltan)}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
           <MisHabilidades modulos={datos.modulos} />
           {ciclos.length > 0 && (
             <section>
@@ -115,16 +129,20 @@ export default function MisCalificaciones({ salonId, servicio = servicioReal }) 
             </section>
           )}
           {datos.modulos.map((m) => (
-            <section key={m.modulo_id}>
+            // Los módulos completos se pliegan; los que aún tienen algo pendiente se muestran abiertos.
+            <details key={m.modulo_id} open={m.sin_plantilla || m.parcial || m.remedial ? true : undefined} className="group">
+              <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900">{m.nombre}</h3>
                 {!m.sin_plantilla && (
                   <p className="text-sm text-slate-600">
+                    <span aria-hidden className="mr-1 inline-block text-slate-400 transition group-open:rotate-90">›</span>
                     Module grade: <strong className="text-slate-900">{fmtNota(m.nota)}</strong> {m.parcial && <Badge color="peach">Partial</Badge>}{' '}
                     {m.remedial && <Badge color="rose">Remedial</Badge>}
                   </p>
                 )}
               </div>
+              </summary>
               {m.remedial && (
                 <p className="mt-1 rounded bg-rose-50 px-2 py-1 text-xs text-rose-700">
                   This result was obtained through a remedial exam{m.remedial_ambito === 'ciclo' ? ' (applied to the cycle)' : ''}: grade {fmtNota(m.remedial_nota)}. Your previous result was {m.nota_original == null ? 'no grade' : fmtNota(m.nota_original)}.
@@ -155,7 +173,7 @@ export default function MisCalificaciones({ salonId, servicio = servicioReal }) 
                   </ul>
                 </>
               )}
-            </section>
+            </details>
           ))}
         </div>
       )}

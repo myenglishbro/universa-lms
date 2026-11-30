@@ -13,6 +13,7 @@ import Modal from '../ui/Modal'
 import * as servicioReal from '../../services/evaluaciones'
 import CeldaNota from './CeldaNota'
 import { NivelMcerContext } from './CriteriosRubrica'
+import ConfirmarPublicar from './ConfirmarPublicar'
 import FormativeModal from './FormativeModal'
 import ParticipacionModal from './ParticipacionModal'
 
@@ -26,11 +27,11 @@ const fija = (k, bg, extra = '') => ({
 
 // Aspecto de cada estado de una celda: punto de color + fondo suave. Se entiende de un vistazo sin leer la leyenda.
 const UI_ESTADO = {
-  publicada: { caja: 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100', punto: 'bg-emerald-500' },
-  borrador: { caja: 'bg-amber-50 text-amber-900 hover:bg-amber-100', punto: 'bg-amber-400' },
-  listo: { caja: 'bg-amber-50 text-amber-900 hover:bg-amber-100', punto: 'bg-amber-400' },
-  parcial: { caja: 'bg-sky-50 text-sky-900 hover:bg-sky-100', punto: 'bg-sky-400' },
-  en_curso: { caja: 'bg-sky-50 text-sky-900 hover:bg-sky-100', punto: 'bg-sky-400' },
+  publicada: { caja: 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100', punto: 'bg-emerald-500', glifo: '✓' },
+  borrador: { caja: 'bg-amber-50 text-amber-900 hover:bg-amber-100', punto: 'bg-amber-400', glifo: '✎' },
+  listo: { caja: 'bg-amber-50 text-amber-900 hover:bg-amber-100', punto: 'bg-amber-400', glifo: '✎' },
+  parcial: { caja: 'bg-sky-50 text-sky-900 hover:bg-sky-100', punto: 'bg-sky-400', glifo: '…' },
+  en_curso: { caja: 'bg-sky-50 text-sky-900 hover:bg-sky-100', punto: 'bg-sky-400', glifo: '…' },
   sin_nota: { caja: 'bg-slate-50/70 text-slate-300 hover:bg-brand-50 hover:text-brand-600', punto: '' },
   sin_clases: { caja: 'bg-slate-50 text-slate-300 hover:bg-slate-100', punto: '' },
 }
@@ -65,7 +66,7 @@ function BotonCelda({ celda, evaluacion, alumno, onAbrir }) {
         : celda?.tipo !== 'participacion' && celda?.unidades_total > 1 && celda.puntaje != null
           ? `${celda.unidades_registradas}/${celda.unidades_total} units`
           : ''
-  const aporte = celda?.aporte != null ? `aporta ${fmtNota(celda.aporte)}` : ''
+  const aporte = celda?.aporte != null ? `adds ${fmtNota(celda.aporte)}` : ''
   // Nota publicada por debajo del mínimo: se ve en rojo sin abrir la ficha.
   const baja = celda?.estado === 'publicada' && celda.puntaje != null && notaBaja(celda.puntaje)
   return (
@@ -74,9 +75,13 @@ function BotonCelda({ celda, evaluacion, alumno, onAbrir }) {
       onClick={() => onAbrir(evaluacion, alumno)}
       aria-label={`${evaluacion.nombre} for ${alumno.nombre}`}
       title={`${est.texto} — click to ${vacia ? 'grade' : 'open'}`}
-      className={`group relative flex min-h-12 w-full flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${ui.caja}`}
+      className={`group relative flex min-h-14 w-full flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${ui.caja}`}
     >
-      {ui.punto && <span aria-hidden className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${ui.punto}`} />}
+      {ui.glifo && (
+        <span aria-hidden className="absolute right-1.5 top-1 text-[11px] font-bold leading-none opacity-70">
+          {ui.glifo}
+        </span>
+      )}
       {vacia ? (
         <>
           <span className="text-base leading-tight group-hover:hidden">—</span>
@@ -85,7 +90,7 @@ function BotonCelda({ celda, evaluacion, alumno, onAbrir }) {
       ) : (
         <>
           <span className={`text-base font-semibold leading-tight ${baja ? 'text-rose-700' : ''}`}>{textoCelda(celda)}</span>
-          {(detalle || aporte) && <span className="text-[10px] font-normal leading-tight opacity-70">{[detalle, aporte].filter(Boolean).join(' · ')}</span>}
+          {(detalle || aporte) && <span className="text-[11px] font-normal leading-tight opacity-75">{[detalle, aporte].filter(Boolean).join(' · ')}</span>}
         </>
       )}
     </button>
@@ -114,7 +119,7 @@ function SubtotalModulo({ r }) {
       <span className="block text-[10px] font-normal text-slate-500">
         grade {fmtNota(r.nota)}
         {r.remedial && <Marca tono="rose">Remedial</Marca>}
-        {r.parcial && <Marca>parcial</Marca>}
+        {r.parcial && <Marca>partial</Marca>}
       </span>
     </span>
   )
@@ -130,7 +135,7 @@ function SubtotalAgregado({ r }) {
       <span className="block text-[10px] font-normal opacity-70">
         grade {fmtNota(notaSobreEvaluado(r))}
         {r.remedial && <Marca tono="rose">Remedial</Marca>}
-        {r.parcial && <Marca>parcial</Marca>}
+        {r.parcial && <Marca>partial</Marca>}
       </span>
     </span>
   )
@@ -153,7 +158,7 @@ function contar(modulos, alumnos) {
 }
 
 // Resumen del módulo elegido: cuántas notas hay en cada estado. Sirve también de leyenda de colores.
-function Resumen({ n }) {
+function Resumen({ n, listos, onPublicar }) {
   const items = [
     ['bg-emerald-500', n.publicada, 'published'],
     ['bg-amber-400', n.borrador, 'ready to publish'],
@@ -169,6 +174,11 @@ function Resumen({ n }) {
           <span className="text-slate-500">{t}</span>
         </span>
       ))}
+      {listos > 0 && (
+        <button type="button" onClick={onPublicar} className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1 font-semibold text-white transition hover:bg-brand-700">
+          Publish {listos} ready
+        </button>
+      )}
       <span className="text-slate-400">Subtotals count published grades only.</span>
     </div>
   )
@@ -234,7 +244,7 @@ function Seccion({ columnas, className, children }) {
   )
 }
 
-function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir, onInforme, onSeguimiento }) {
+function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir, onInforme, onSeguimiento, onCaptura }) {
   const { modulos, salon, consolidacion } = datos
   const grupos = useMemo(() => agruparPorCiclo(modulosVista), [modulosVista])
   const resumen = (a, id) => a.resumen.modulos.find((x) => x.modulo_id === id)
@@ -257,9 +267,9 @@ function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir,
               Weight
             </th>
             {alumnos.map((a) => (
-              <th key={a.alumno_id} className="sticky top-0 z-20 min-w-32 border-b border-slate-200 bg-white px-2 py-2 text-center font-normal">
+              <th key={a.alumno_id} className="sticky top-0 z-20 min-w-36 border-b border-slate-200 bg-white px-2 py-2 text-center font-normal">
                 <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">{iniciales(a.nombre)}</span>
-                <span className="mt-1 block max-w-32 truncate text-xs font-semibold text-slate-800" title={a.nombre}>
+                <span className="mt-1 block max-w-36 truncate text-sm font-semibold text-slate-800" title={a.nombre}>
                   {nombreCorto(a.nombre)}
                 </span>
                 <span className="mt-1 inline-flex gap-1">
@@ -303,7 +313,14 @@ function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir,
                     {evals.map((ev) => (
                       <tr key={ev.id}>
                         <td {...fija('comp', 'bg-white', 'text-slate-800')}>
-                          {ev.nombre}
+                          <span className="flex items-start justify-between gap-1">
+                            <span>{ev.nombre}</span>
+                            {onCaptura && (
+                              <button type="button" onClick={() => onCaptura(m.id, ev.id)} title="Grade this component for the whole class" aria-label={`Grade ${ev.nombre} for everyone`} className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 transition-colors hover:bg-brand-100 hover:text-brand-700">
+                                All
+                              </button>
+                            )}
+                          </span>
                           {ev.tipo === 'participacion' && <span className="block text-[10px] text-slate-400">participation per class</span>}
                           {ev.tipo === 'formative' && <span className="block text-[10px] text-slate-400">3 units{Number(ev.peso_participacion) > 0 ? ` + ${fmtNota(ev.peso_participacion)} % participation` : ''}</span>}
                         </td>
@@ -441,7 +458,7 @@ function VistaAlumno({ datos, onAbrir, onInforme, onSeguimiento }) {
                             </span>
                             <span className={`min-w-16 rounded px-2 py-1 text-center text-sm font-medium ${est.clase}`}>
                               {textoCelda(c)}
-                              {c?.aporte != null && <span className="block text-[10px] font-normal opacity-70">aporta {fmtNota(c.aporte)}</span>}
+                              {c?.aporte != null && <span className="block text-[10px] font-normal opacity-70">adds {fmtNota(c.aporte)}</span>}
                             </span>
                           </button>
                         </li>
@@ -470,7 +487,7 @@ function VistaAlumno({ datos, onAbrir, onInforme, onSeguimiento }) {
 }
 
 // Matriz de calificaciones del salón: estudiantes en columnas, componentes por módulo y ciclo en filas. Hacer clic en una celda abre su ficha.
-export default function MatrizNotas({ salonId, servicio = servicioReal, vistaInicial }) {
+export default function MatrizNotas({ salonId, servicio = servicioReal, vistaInicial, irACaptura }) {
   const cargar = useCallback(() => servicio.matrizSalon(salonId), [servicio, salonId])
   const { datos, cargando, error, recargar, setDatos } = useCarga(cargar, null)
   const [editor, setEditor] = useState(null)
@@ -487,6 +504,9 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
   const [fallo, setFallo] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [soloPendientes, setSoloPendientes] = useState(false)
+  const [masivo, setMasivo] = useState(null) // componentes con notas listas para publicar, a confirmar
+  const [publicando, setPublicando] = useState(false)
+  const [ultimo, setUltimo] = useState(null) // última celda abierta: de ahí parte «Next pending»
   const [moduloSel, setModuloSel] = useState(null) // null = el módulo que toca; 'todos' = vista completa
   const ancha = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)').matches : true
   const [vista, setVista] = useState(vistaInicial ?? (ancha ? 'tabla' : 'alumno'))
@@ -514,7 +534,49 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
   const seleccion = moduloSel === 'todos' ? 'todos' : (ordenados.find((m) => m.id === moduloSel) ?? porDefecto).id
   const enTodos = seleccion === 'todos' || ordenados.length === 1
   const modulosVista = enTodos ? datos.modulos : datos.modulos.filter((m) => m.id === seleccion)
-  const abrir = (evaluacion, alumno) => setEditor({ evaluacion, alumno })
+  const abrir = (evaluacion, alumno) => {
+    setUltimo({ evId: evaluacion.id, alumnoId: alumno.alumno_id })
+    setEditor({ evaluacion, alumno })
+  }
+  // Estudiante anterior (-1) o siguiente (1) en la misma evaluación, según el orden y el filtro de la matriz.
+  const navegar = editor
+    ? (() => {
+        const pos = alumnosVisibles.findIndex((x) => x.alumno_id === editor.alumno.alumno_id)
+        if (pos < 0) return undefined
+        return { posicion: pos, total: alumnosVisibles.length, ir: (d) => alumnosVisibles[pos + d] && abrir(editor.evaluacion, alumnosVisibles[pos + d]) }
+      })()
+    : undefined
+  // Celdas pendientes de la vista (no publicadas ni sin clases) en el orden de la tabla; «Next pending» abre la siguiente a la última abierta.
+  const celdasPendientes = modulosVista.flatMap((m) =>
+    m.evaluaciones.flatMap((ev) => alumnosVisibles.filter((a) => a.celdas[ev.id]?.estado !== 'sin_clases' && pendiente(a.celdas[ev.id])).map((a) => ({ ev: { ...ev, modulo: m.nombre }, a }))),
+  )
+  const siguientePendiente = () => {
+    if (celdasPendientes.length === 0) return
+    const i = ultimo ? celdasPendientes.findIndex((c) => c.ev.id === ultimo.evId && c.a.alumno_id === ultimo.alumnoId) : -1
+    const c = celdasPendientes[(i + 1) % celdasPendientes.length]
+    abrir(c.ev, c.a)
+  }
+  // Notas en borrador que ya se pueden publicar de golpe (el Formative se calcula solo y no entra aquí).
+  const listosPublicar = modulosVista.flatMap((m) =>
+    m.evaluaciones
+      .filter((ev) => ev.tipo !== 'formative')
+      .map((ev) => ({ ev, modulo: m.nombre, ids: datos.alumnos.filter((a) => ['borrador', 'listo'].includes(a.celdas[ev.id]?.estado)).map((a) => a.alumno_id) }))
+      .filter((x) => x.ids.length > 0),
+  )
+  const totalListos = listosPublicar.reduce((s, x) => s + x.ids.length, 0)
+  const publicarListos = async () => {
+    setPublicando(true)
+    setFallo('')
+    try {
+      for (const { ev, ids } of listosPublicar) await (ev.tipo === 'participacion' ? servicio.publicarParticipacion(ev.id, ids) : servicio.publicarEvaluacion(ev.id, ids))
+    } catch (e) {
+      setFallo(`Could not publish everything: ${e.message}`)
+    } finally {
+      setMasivo(null)
+      setPublicando(false)
+      await recargar()
+    }
+  }
   const informe = async (a) => {
     setFallo('')
     try {
@@ -592,6 +654,15 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
             >
               <Icon name="filter" className="h-4 w-4" /> Pending only
             </button>
+            <button
+              type="button"
+              onClick={siguientePendiente}
+              disabled={celdasPendientes.length === 0}
+              title="Open the next cell that is not published yet"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-50"
+            >
+              Next pending
+            </button>
             <span className="text-xs text-slate-400">
               {alumnosVisibles.length === datos.alumnos.length ? `${datos.alumnos.length} students` : `${alumnosVisibles.length} of ${datos.alumnos.length} students`}
             </span>
@@ -610,11 +681,11 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
           </Button>
         </div>
       </div>
-      {vista === 'tabla' && <Resumen n={contar(modulosVista, alumnosVisibles)} />}
+      {vista === 'tabla' && <Resumen n={contar(modulosVista, alumnosVisibles)} listos={totalListos} onPublicar={() => setMasivo(listosPublicar)} />}
       {fallo && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{fallo}</p>}
       {vista === 'tabla' ? (
         alumnosVisibles.length ? (
-          <Tabla datos={datos} alumnos={alumnosVisibles} soloPendientes={soloPendientes} modulosVista={modulosVista} enTodos={enTodos} onAbrir={abrir} onInforme={informe} onSeguimiento={verSeguimiento} />
+          <Tabla datos={datos} alumnos={alumnosVisibles} soloPendientes={soloPendientes} modulosVista={modulosVista} enTodos={enTodos} onAbrir={abrir} onInforme={informe} onSeguimiento={verSeguimiento} onCaptura={irACaptura} />
         ) : (
           <Card className="p-6 text-center">
             <p className="text-sm text-slate-500">No student matches “{busqueda}”.</p>
@@ -632,9 +703,19 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
           celda={celdaEditor}
           servicio={servicio}
           onClose={() => setEditor(null)}
-          onCambio={Editor === CeldaNota ? () => actualizarAlumno(editor.alumno.alumno_id) : recargar}
+          navegar={Editor === CeldaNota ? navegar : undefined}
+          onCambio={() => actualizarAlumno(editor.alumno.alumno_id)}
         />
         </NivelMcerContext.Provider>
+      )}
+      {masivo && (
+        <ConfirmarPublicar
+          publicar={totalListos}
+          ocupado={publicando}
+          detalle={masivo.map((x) => `${x.modulo} · ${x.ev.nombre}: ${x.ids.length}`).join('  |  ')}
+          onClose={() => setMasivo(null)}
+          onConfirmar={publicarListos}
+        />
       )}
     </div>
   )

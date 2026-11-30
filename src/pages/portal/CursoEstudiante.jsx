@@ -90,7 +90,7 @@ export default function CursoEstudiante({ curso, proximas = [], onVolver, vistaP
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-brand-800 sm:text-3xl">{curso.nombre}</h1>
         {curso.nivel && <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-medium text-brand-700">{curso.nivel}</span>}
-        {curso.estado === 'finalizado' && <Badge color="slate">Finalizado</Badge>}
+        {curso.estado === 'finalizado' && <Badge color="slate">Finished</Badge>}
       </div>
 
       {contenido.error && (
