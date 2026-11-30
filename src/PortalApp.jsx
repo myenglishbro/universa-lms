@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import CambiarClave from './components/portal/CambiarClave'
 import EncuestaClase from './components/portal/EncuestaClase'
@@ -6,18 +6,20 @@ import Layout from './components/layout/Layout'
 import PageHeader from './components/ui/PageHeader'
 import Card from './components/ui/Card'
 import Icon from './components/ui/Icon'
+import { consultasSinLeer } from './services/tickets'
 const MisCursos = lazy(() => import('./pages/portal/MisCursos'))
 const MisSalones = lazy(() => import('./pages/portal/MisSalones'))
 const MiPerfil = lazy(() => import('./pages/portal/MiPerfil'))
 const ZonaDocumentos = lazy(() => import('./pages/portal/ZonaDocumentos'))
 const BancoDocente = lazy(() => import('./pages/portal/BancoDocente'))
 const CentroAyuda = lazy(() => import('./pages/portal/CentroAyuda'))
+const ConsultasDocente = lazy(() => import('./pages/portal/ConsultasDocente'))
 
 const cuenta = { id: 'cuenta', label: 'My account', icon: 'key' }
 const ayuda = { id: 'ayuda', label: 'Help', icon: 'info' }
 const items = {
   estudiante: [{ id: 'cursos', label: 'My courses', icon: 'play' }, { id: 'zona', label: 'Student Zone', icon: 'book' }, ayuda, cuenta],
-  docente: [{ id: 'salones', label: 'My classrooms', icon: 'building' }, { id: 'ejercicios', label: 'Exercise bank', icon: 'pen' }, { id: 'perfil', label: 'My profile', icon: 'user' }, { id: 'zona', label: 'Teacher Zone', icon: 'book' }, ayuda, cuenta],
+  docente: [{ id: 'salones', label: 'My classrooms', icon: 'building' }, { id: 'ejercicios', label: 'Exercise bank', icon: 'pen' }, { id: 'perfil', label: 'My profile', icon: 'user' }, { id: 'zona', label: 'Teacher Zone', icon: 'book' }, { id: 'soporte', label: 'Support', icon: 'inbox' }, ayuda, cuenta],
   postulante: [{ id: 'perfil', label: 'My registration', icon: 'user' }, cuenta],
 }
 
@@ -87,9 +89,17 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
   const navigate = useNavigate()
   const base = `/${vista}`
   const pagina = useParams()['*']?.split('/')[0]
+  // Respuestas del equipo sin leer (solo docentes): punto en el menú.
+  const [sinLeer, setSinLeer] = useState(0)
+  const actualizarSinLeer = useCallback(() => {
+    if (vista === 'docente') consultasSinLeer().then(setSinLeer).catch(() => setSinLeer(0))
+  }, [vista])
+  useEffect(() => {
+    actualizarSinLeer()
+  }, [actualizarSinLeer, pagina])
   if (!items[vista].some((i) => i.id === pagina)) return <Navigate to={`${base}/${items[vista][0].id}`} replace />
   return (
-    <Layout base={base} current={pagina} onNavigate={(id) => navigate(`${base}/${id}`)} usuario={{ email, rol: vista }} onSignOut={onSignOut} items={items[vista]} vistas={vistas} vista={vista} onCambiarVista={onCambiarVista}>
+    <Layout base={base} current={pagina} onNavigate={(id) => navigate(`${base}/${id}`)} usuario={{ email, rol: vista }} onSignOut={onSignOut} items={items[vista]} vistas={vistas} vista={vista} onCambiarVista={onCambiarVista} badges={{ soporte: sinLeer }}>
       {vista === 'estudiante' && <EncuestaClase />}
       {pagina !== 'ayuda' && (vista === 'estudiante' || vista === 'docente') && <AvisoAyuda onVer={() => navigate(`${base}/ayuda`)} />}
       <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}>
@@ -97,6 +107,8 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
         <CentroAyuda rol={vista} />
       ) : pagina === 'cuenta' ? (
         <MiCuenta email={email} />
+      ) : pagina === 'soporte' ? (
+        <ConsultasDocente onCambio={actualizarSinLeer} />
       ) : pagina === 'ejercicios' ? (
         <BancoDocente />
       ) : pagina === 'zona' ? (

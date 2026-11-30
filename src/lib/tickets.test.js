@@ -111,3 +111,28 @@ test('filtrar por área: una concreta o los que no tienen área', () => {
   assert.deepEqual(filtrarTickets(lista, { area: 'sin' }, 'x').map((x) => x.id), ['c'])
   assert.equal(filtrarTickets(lista, {}, 'x').length, 3)
 })
+
+import { enlaceWhatsapp, mensajeUpdateConsulta, telefonoWhatsapp } from './tickets.js'
+
+test('telefonoWhatsapp: normaliza celulares peruanos e internacionales', () => {
+  assert.equal(telefonoWhatsapp('987 654 321'), '51987654321')
+  assert.equal(telefonoWhatsapp('+51 987-654-321'), '51987654321')
+  assert.equal(telefonoWhatsapp('0034612345678'), '34612345678')
+  assert.equal(telefonoWhatsapp('12345'), '')
+  assert.equal(telefonoWhatsapp(null), '')
+})
+
+test('enlaceWhatsapp: mensaje codificado y vacío si no hay celular', () => {
+  const t = { codigo: 'TK-0012', titulo: 'Student & class', docente_nombre: 'Ana Perez' }
+  const msg = mensajeUpdateConsulta(t, 'https://app.test/docente/soporte')
+  assert.match(msg, /^Hi Ana! Your question TK-0012/)
+  const url = enlaceWhatsapp('987654321', msg)
+  assert.ok(url.startsWith('https://wa.me/51987654321?text='))
+  assert.ok(!url.includes(' ') && !url.includes('&c'))
+  assert.equal(enlaceWhatsapp('', msg), '')
+})
+
+test('filtrarTickets: la vista docentes solo trae consultas de docentes', () => {
+  const lista = [t({ id: '1', origen: 'interno' }), t({ id: '2', origen: 'docente' }), t({ id: '3', origen: 'docente', archivado: true })]
+  assert.deepEqual(filtrarTickets(lista, { vista: 'docentes' }, 'u').map((x) => x.id), ['2'])
+})

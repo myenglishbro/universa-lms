@@ -3,7 +3,7 @@ import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Modal from '../ui/Modal'
 import { cubreHorarios, aConjunto } from '../../lib/disponibilidad'
-import { formatFecha, formatHorario } from '../../lib/salones'
+import { formatFecha, formatHorario, salonOcupaDocente } from '../../lib/salones'
 import { choquesHorarioSalon } from '../../services/salones'
 import { disponibilidadDocentes } from '../../services/registros'
 
@@ -65,10 +65,10 @@ export default function AsignacionDocentes({ salones, docentes, onAsignar, onClo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave])
 
-  // Carga actual: salones no finalizados que ya dicta cada docente.
+  // Carga actual: salones que aún ocupan a cada docente (ni finalizados ni pasados de su fecha de fin).
   const carga = useMemo(() => {
     const m = new Map()
-    for (const s of salones) if (s.docenteId && s.estado !== 'finalizado') m.set(s.docenteId, (m.get(s.docenteId) ?? 0) + 1)
+    for (const s of salones) if (s.docenteId && salonOcupaDocente(s)) m.set(s.docenteId, (m.get(s.docenteId) ?? 0) + 1)
     return m
   }, [salones])
 

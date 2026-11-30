@@ -4,25 +4,44 @@ import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
 import FiltroCaracteristicas from './FiltroCaracteristicas'
+import MensajeLibres from './MensajeLibres'
+import SesionesLibres from './SesionesLibres'
 import { aConjunto, cubreHorarios } from '../../lib/disponibilidad'
 import { coincidePerfil, filtrosVacios } from '../../lib/perfilDocente'
 import { tiposReserva, tituloReserva } from '../../lib/reservas'
-import { formatFecha, hoyLima } from '../../lib/salones'
+import { etiquetaFecha, etiquetaSesion } from '../../lib/docentesLibres'
+import { DIAS_SEMANA, MAX_DIAS_RANGO, diasDeLasFechas, fechasRango } from '../../lib/rangoFechas'
+import { formatFecha, salonOcupaDocente, hoyLima } from '../../lib/salones'
 import { cancelarReserva, crearReserva, listarReservas } from '../../services/reservas'
 import { disponibilidadDocentes } from '../../services/registros'
 import { docentesOcupadosFranja } from '../../services/salones'
 
-const diaIso = (fecha) => new Date(`${fecha}T00:00:00`).getDay() || 7 // 0 (domingo) → 7
+const LOTE_CONSULTAS = 8 // días consultados a la vez cuando se busca en un rango
 const reservaVacia = { tipo: 'examen_nivel', titulo: '' }
 
-// Buscador de docente libre: se indica una fecha y una franja (examen de nivel, entrevista…) y sale quién puede tomarla.
+// Buscador de docente libre: se indica una fecha (o un rango de fechas) y una franja (examen de nivel, entrevista…) y sale quién puede tomarla.
+// En un rango, libre = libre en TODOS los días elegidos del rango a esa hora; el que está ocupado algún día aparece en «Busy» con los días en que choca.
 // Libre = activo, sin clase particular, sesión de salón ni reserva que se cruce, y con la disponibilidad que marcó cubriendo la franja.
 // Los que no registraron disponibilidad se listan aparte: no tienen clase en ese momento, pero no se pudo comprobar su horario.
 // Desde aquí se reserva: la reserva ocupa al docente como una clase (no podrá recibir otra a esa hora) hasta que se cancele.
 // La base de datos vuelve a validar todo al reservar, así que dos personas no pueden reservar al mismo docente a la vez.
+// Quién está ocupado en cada fecha. Un día: igual que siempre. Rango: se consulta día por día (en lotes) y cada motivo lleva su fecha.
+async function consultarOcupados(fechas, inicio, fin, conFecha) {
+  if (!conFecha) return docentesOcupadosFranja(fechas[0], inicio, fin)
+  const total = new Map()
+  for (let i = 0; i < fechas.length; i += LOTE_CONSULTAS) {
+    const lote = fechas.slice(i, i + LOTE_CONSULTAS)
+    const mapas = await Promise.all(lote.map((f) => docentesOcupadosFranja(f, inicio, fin)))
+    mapas.forEach((m, j) => {
+      for (const [id, textos] of m) total.set(id, [...(total.get(id) ?? []), `${formatFecha(lote[j])} ${textos.join(' / ')}`])
+    })
+  }
+  return total
+}
+
 export default function BuscarDocenteLibre({ docentes, salones, campos = [], perfiles = new Map(), onVerDocente, onClose }) {
   const [filtrosPerfil, setFiltrosPerfil] = useState(filtrosVacios)
-  const [v, setV] = useState({ fecha: hoyLima(), inicio: '10:00', fin: '11:00' })
+  const [v, setV] = useState({ modo: 'dia', fecha: hoyLima(), hasta: hoyLima(), dias: [1, 2, 3, 4, 5], inicio: '10:00', fin: '11:00' })
   const [disp, setDisp] = useState(null) // Map docenteId -> Set de franjas
   const [ocupados, setOcupados] = useState(null) // Map docenteId -> [textos]
   const [reservas, setReservas] = useState(null) // reservas programadas desde hoy
@@ -35,7 +54,14 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
   const [version, setVersion] = useState(0) // sube al reservar o cancelar: vuelve a consultar quién está ocupado
   const cambiar = (e) => setV((x) => ({ ...x, [e.target.name]: e.target.value }))
 
-  const valido = Boolean(v.fecha && v.inicio && v.fin && v.fin > v.inicio)
+  const rango = v.modo === 'rango'
+  const sesiones = v.modo === 'sesiones' // varias sesiones sueltas: lo resuelve SesionesLibres
+  const fechas = useMemo(() => (rango ? fechasRango(v.fecha, v.hasta, v.dias) : v.fecha ? [v.fecha] : []), [rango, v.fecha, v.hasta, v.dias])
+  const clave = fechas.join(',')
+  const demasiadas = fechas.length > MAX_DIAS_RANGO
+  const valido = Boolean(!sesiones && fechas.length > 0 && !demasiadas && v.inicio && v.fin && v.fin > v.inicio)
+  const alternarDia = (dia) => setV((x) => ({ ...x, dias: x.dias.includes(dia) ? x.dias.filter((d) => d !== dia) : [...x.dias, dia].sort((a, b) => a - b) }))
+  const textoFechas = rango ? `${formatFecha(fechas[0] ?? v.fecha)} → ${formatFecha(fechas[fechas.length - 1] ?? v.hasta)} · ${fechas.length} ${fechas.length === 1 ? 'day' : 'days'}` : formatFecha(v.fecha)
 
   useEffect(() => {
     let vigente = true
@@ -56,7 +82,7 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
     if (!valido) return undefined
     let vigente = true
     const t = setTimeout(() => {
-      docentesOcupadosFranja(v.fecha, v.inicio, v.fin)
+      consultarOcupados(fechas, v.inicio, v.fin, rango)
         .then((m) => {
           if (!vigente) return
           setOcupados(m)
@@ -68,7 +94,7 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
       vigente = false
       clearTimeout(t)
     }
-  }, [valido, v.fecha, v.inicio, v.fin, version])
+  }, [valido, clave, rango, v.inicio, v.fin, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let vigente = true
@@ -84,13 +110,23 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
   useEffect(() => {
     setReservando(null)
     setErrorReserva('')
-  }, [v.fecha, v.inicio, v.fin])
+  }, [clave, v.inicio, v.fin])
 
   const reservar = async () => {
     setGuardando(true)
     setErrorReserva('')
     try {
-      await crearReserva({ docenteId: reservando.d.id, fecha: v.fecha, horaInicio: v.inicio, horaFin: v.fin, ...datosReserva })
+      // En un rango se reserva un día a la vez: si alguno falla, se avisa cuántos quedaron hechos (los demás se pueden reintentar).
+      let hechas = 0
+      try {
+        for (const fecha of fechas) {
+          await crearReserva({ docenteId: reservando.d.id, fecha, horaInicio: v.inicio, horaFin: v.fin, ...datosReserva })
+          hechas += 1
+        }
+      } catch (e) {
+        if (fechas.length > 1) throw new Error(`${hechas} of ${fechas.length} days were reserved. Stopped at ${formatFecha(fechas[hechas])}: ${e.message}`)
+        throw e
+      }
       setReservando(null)
       setDatosReserva(reservaVacia)
       setVersion((x) => x + 1)
@@ -117,14 +153,14 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
 
   const carga = useMemo(() => {
     const m = new Map()
-    for (const s of salones) if (s.docenteId && s.estado !== 'finalizado') m.set(s.docenteId, (m.get(s.docenteId) ?? 0) + 1)
+    for (const s of salones) if (s.docenteId && salonOcupaDocente(s)) m.set(s.docenteId, (m.get(s.docenteId) ?? 0) + 1)
     return m
   }, [salones])
 
   const grupos = useMemo(() => {
     const g = { libres: [], sinDatos: [], ocupados: [], noDisponibles: [] }
     if (!valido || !ocupados || !disp) return g
-    const franja = [{ dia: diaIso(v.fecha), horaInicio: v.inicio, horaFin: v.fin }]
+    const franja = diasDeLasFechas(fechas).map((dia) => ({ dia, horaInicio: v.inicio, horaFin: v.fin }))
     for (const d of docentes) {
       if (!d.activo || !coincidePerfil(perfiles.get(d.id), filtrosPerfil)) continue
       const n = carga.get(d.id) ?? 0
@@ -140,7 +176,7 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
     const orden = (a, b) => a.n - b.n || a.d.nombre.localeCompare(b.d.nombre)
     for (const k of Object.keys(g)) g[k].sort(orden)
     return g
-  }, [valido, ocupados, disp, docentes, carga, perfiles, filtrosPerfil, v.fecha, v.inicio, v.fin])
+  }, [valido, ocupados, disp, docentes, carga, perfiles, filtrosPerfil, fechas, v.inicio, v.fin])
 
   const cargando = valido && (ocupados === null || disp === null) && !error
 
@@ -181,23 +217,76 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
   return (
     <Modal wide="lg" title="Find a free teacher" onClose={onClose}>
       <p className="mb-4 text-sm text-slate-600">
-        Enter the day and time you need (placement test, interview, meeting…) and you will see which teachers have no class at that moment. You can reserve them: while
-        the reservation exists, no other class can be assigned to them at that time.
+        Enter the day (or a range of dates) and the time you need (placement test, interview, meeting, a recurring class…) and you will see which teachers have no
+        class at that moment. You can reserve them: while the reservation exists, no other class can be assigned to them at that time.
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Date" name="fecha" type="date" min={hoyLima()} value={v.fecha} onChange={cambiar} />
-        <Field label="From" name="inicio" type="time" value={v.inicio} onChange={cambiar} />
-        <Field label="To" name="fin" type="time" value={v.fin} onChange={cambiar} error={v.fin <= v.inicio ? 'Must be after the start' : undefined} />
+      <div className="mb-3 inline-flex rounded-full bg-slate-100 p-1" role="group" aria-label="Search by">
+        {[
+          ['dia', 'One day'],
+          ['rango', 'Date range'],
+          ['sesiones', 'Several sessions'],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={v.modo === id}
+            onClick={() => setV((x) => ({ ...x, modo: id, hasta: id === 'rango' && x.hasta < x.fecha ? x.fecha : x.hasta }))}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${v.modo === id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
+      {!sesiones && (
+        <>
+        <div className={`grid gap-3 ${rango ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+          <Field label={rango ? 'From date' : 'Date'} name="fecha" type="date" min={hoyLima()} value={v.fecha} onChange={cambiar} />
+          {rango && <Field label="To date" name="hasta" type="date" min={v.fecha || hoyLima()} value={v.hasta} onChange={cambiar} error={v.hasta < v.fecha ? 'Must not be before the start' : undefined} />}
+          <Field label="From" name="inicio" type="time" value={v.inicio} onChange={cambiar} />
+          <Field label="To" name="fin" type="time" value={v.fin} onChange={cambiar} error={v.fin <= v.inicio ? 'Must be after the start' : undefined} />
+        </div>
+        {rango && (
+          <div className="mt-3">
+            <p className="mb-1 text-sm font-medium text-slate-700">Days of the week</p>
+            <div className="flex flex-wrap gap-1.5">
+              {DIAS_SEMANA.map((d) => (
+                <button
+                  key={d.value}
+                  type="button"
+                  aria-pressed={v.dias.includes(d.value)}
+                  onClick={() => alternarDia(d.value)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${v.dias.includes(d.value) ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'}`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <p className={`mt-1 text-xs ${demasiadas || fechas.length === 0 ? 'text-red-600' : 'text-slate-500'}`}>
+              {demasiadas
+                ? `Choose a range of at most ${MAX_DIAS_RANGO} days.`
+                : fechas.length === 0
+                  ? 'No day matches: check the dates and the days of the week.'
+                  : `A teacher is "free" only if they are free on all ${fechas.length} ${fechas.length === 1 ? 'day' : 'days'}.`}
+            </p>
+          </div>
+        )}
+        </>
+      )}
       {campos.length > 0 && <FiltroCaracteristicas campos={campos} filtros={filtrosPerfil} onChange={setFiltrosPerfil} className="mt-3" />}
 
-      {error && <p className="mt-3 text-sm text-red-600">Could not complete: {error}</p>}
-      {cargando && <p className="mt-6 text-center text-sm text-slate-500">Searching…</p>}
+      {sesiones && (
+        <div className="mt-4">
+          <SesionesLibres docentes={docentes} salones={salones} perfiles={perfiles} filtrosPerfil={filtrosPerfil} disp={disp} reservas={reservas} onCambio={() => setVersion((x) => x + 1)} onVerDocente={onVerDocente} />
+        </div>
+      )}
 
-      {valido && !cargando && !error && ocupados && disp && (
+      {!sesiones && error && <p className="mt-3 text-sm text-red-600">Could not complete: {error}</p>}
+      {!sesiones && cargando && <p className="mt-6 text-center text-sm text-slate-500">Searching…</p>}
+
+      {!sesiones && valido && !cargando && !error && ocupados && disp && (
         <>
           <p className="mt-4 text-xs text-slate-500">
-            {formatFecha(v.fecha)} · {v.inicio}–{v.fin}
+            {textoFechas} · {v.inicio}–{v.fin}
           </p>
           {bloque('Free and available', 'brand', grupos.libres, {
             nota: 'Marked this slot as available',
@@ -216,10 +305,25 @@ export default function BuscarDocenteLibre({ docentes, salones, campos = [], per
         </>
       )}
 
-      {reservando && (
+      {!sesiones && valido && !cargando && !error && ocupados && disp && (
+        <MensajeLibres
+          titulo=""
+          bloques={[
+            {
+              etiqueta: rango
+                ? `Del ${etiquetaFecha(fechas[0])} al ${etiquetaFecha(fechas[fechas.length - 1])} · ${v.inicio}–${v.fin} (libres en las ${fechas.length} fechas)`
+                : etiquetaSesion(v.fecha, v.inicio, v.fin),
+              libres: grupos.libres.map((x) => x.d.nombre),
+              confirmar: grupos.sinDatos.map((x) => x.d.nombre),
+            },
+          ]}
+        />
+      )}
+
+      {!sesiones && reservando && (
         <section className="mt-5 rounded-2xl border border-brand-200 bg-brand-50/50 p-4" aria-label="New reservation">
           <h3 className="text-sm font-semibold text-slate-900">
-            Reserve {reservando.d.nombre} · {formatFecha(v.fecha)} · {v.inicio}–{v.fin}
+            Reserve {reservando.d.nombre} · {textoFechas} · {v.inicio}–{v.fin}
           </h3>
           {reservando.aviso && <p className="mt-1 text-sm text-peach-700">{reservando.aviso}</p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

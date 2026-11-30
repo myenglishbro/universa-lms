@@ -40,6 +40,13 @@ export const AREAS = [
   { value: 'tecnologia', label: 'Technology', icono: 'wrench', cuando: 'Platform, accounts, tools', chip: 'bg-indigo-50 text-indigo-700 ring-indigo-100', punto: 'bg-indigo-500' },
   { value: 'direccion', label: 'Management', icono: 'flag', cuando: 'Decisions, approvals, strategy', chip: 'bg-rose-50 text-rose-700 ring-rose-100', punto: 'bg-rose-500' },
 ]
+// Cómo ve el docente el estado de su consulta.
+export const ESTADO_CONSULTA = {
+  pendiente: { label: 'Received', color: 'slate' },
+  en_proceso: { label: 'In progress', color: 'brand' },
+  en_espera: { label: 'Waiting', color: 'peach' },
+  realizado: { label: 'Resolved', color: 'brand' },
+}
 export const areaDe = (v) => AREAS.find((a) => a.value === v) ?? null
 
 export const COLOR_PRIORIDAD = { baja: 'slate', media: 'brand', alta: 'peach', urgente: 'rose' }
@@ -79,11 +86,12 @@ export const vencido = (t, hoy = hoyLima()) => Boolean(t.fecha_limite) && t.esta
 
 const sinTildes = (s) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-// vista: todos | mios | creados | urgentes | vencidos | estancados | archivados. Los archivados solo se ven en su vista.
+// vista: todos | docentes | mios | creados | urgentes | vencidos | estancados | archivados. Los archivados solo se ven en su vista.
 export function filtrarTickets(tickets, { vista = 'todos', estado = '', prioridad = '', tipo = '', area = '', responsable = '', texto = '' }, uid, hoy = hoyLima(), ahora = Date.now()) {
   const q = sinTildes(texto.trim())
   return tickets.filter((t) => {
     if (vista === 'archivados' ? !t.archivado : t.archivado) return false
+    if (vista === 'docentes' && t.origen !== 'docente') return false
     if (vista === 'mios' && !responsablesDe(t).includes(uid)) return false
     if (vista === 'creados' && t.creado_por !== uid) return false
     if (vista === 'urgentes' && !(t.prioridad === 'urgente' && t.estado !== 'realizado')) return false
@@ -120,6 +128,7 @@ export function textoHistorial(h, nombre) {
     return `${quien} changed ${campo}: ${valor(h.valor_anterior)} → ${valor(h.valor_nuevo)}`
   }
   const verbo = { 'creó': 'created', 'archivó': 'archived', 'restauró': 'restored' }[h.accion] ?? h.accion
+  if (h.accion === 'respondió al docente') return `${quien} replied to the teacher`
   return h.accion === 'comentó' ? `${quien} commented` : `${quien} ${verbo} the ticket`
 }
 
@@ -193,4 +202,25 @@ export function cargaPorPersona(tickets, personal, ahora = Date.now(), hoy = hoy
     const cajas = abiertos.slice().sort(ordenarTickets).reverse().map((t) => t.prioridad)
     return { id: p.user_id, correo: p.correo, abiertos: n, porPrioridad, vencidos, hechosSemana, animo, cajas }
   })
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Aviso por WhatsApp al docente (enlace wa.me con el mensaje ya escrito; lo envía una persona del equipo)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Solo dígitos con código de país. Un número de 9 dígitos se toma como peruano (+51). Devuelve '' si no parece un celular.
+export function telefonoWhatsapp(celular) {
+  const d = String(celular ?? '').replace(/\D/g, '').replace(/^00/, '')
+  if (d.length === 9) return `51${d}`
+  return d.length >= 10 && d.length <= 15 ? d : ''
+}
+
+export function mensajeUpdateConsulta(ticket, enlace) {
+  const nombre = (ticket.docente_nombre ?? '').trim().split(/\s+/)[0]
+  return `Hi${nombre ? ` ${nombre}` : ''}! Your question ${ticket.codigo} ("${ticket.titulo}") has an update. You can read it and reply here: ${enlace}`
+}
+
+export const enlaceWhatsapp = (celular, mensaje) => {
+  const tel = telefonoWhatsapp(celular)
+  return tel ? `https://wa.me/${tel}?text=${encodeURIComponent(mensaje)}` : ''
 }

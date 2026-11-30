@@ -5,10 +5,11 @@ import Field from '../ui/Field'
 import Modal from '../ui/Modal'
 import useCarga from '../../hooks/useCarga'
 import Icon from '../ui/Icon'
-import { AREAS, COLOR_PRIORIDAD, areaDe, diasSinMovimiento, estancado, etiquetaPrioridad, ESTADOS, GUIA_PRIORIDAD, PRIORIDADES, TIPOS, nombreCorto, responsablesDe, textoHistorial, vencido } from '../../lib/tickets'
+import { AREAS, COLOR_PRIORIDAD, areaDe, enlaceWhatsapp, mensajeUpdateConsulta, diasSinMovimiento, estancado, etiquetaPrioridad, ESTADOS, GUIA_PRIORIDAD, PRIORIDADES, TIPOS, nombreCorto, responsablesDe, textoHistorial, vencido } from '../../lib/tickets'
 import ChecklistTicket from './ChecklistTicket'
 import ResponsablesPicker from './ResponsablesPicker'
 import { actualizarTicket, archivarTicket, comentarTicket, comentariosDe, historialDe, suscribirTickets } from '../../services/tickets'
+import { perfilesDocentes } from '../../services/registros'
 
 const fechaHora = (iso) => new Date(iso).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' })
 
@@ -71,9 +72,24 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, onCerrar
   const comentarios = useCarga(cargarComentarios, [])
   const historial = useCarga(cargarHistorial, [])
   const [texto, setTexto] = useState('')
+  // En una consulta de docente, el equipo puede responderle al docente o dejar una nota interna.
+  const [alDocente, setAlDocente] = useState(true)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const fin = useRef(null)
+  // Celular del docente (de su registro) para avisarle por WhatsApp. Solo en consultas de docentes.
+  const [celular, setCelular] = useState('')
+  useEffect(() => {
+    if (ticket.origen !== 'docente' || !ticket.docente_id) return undefined
+    let vigente = true
+    perfilesDocentes()
+      .then((lista) => vigente && setCelular(lista.find((p) => p.docente_id === ticket.docente_id)?.celular ?? ''))
+      .catch(() => {})
+    return () => {
+      vigente = false
+    }
+  }, [ticket.origen, ticket.docente_id])
+  const whatsapp = ticket.origen === 'docente' ? enlaceWhatsapp(celular, mensajeUpdateConsulta(ticket, `${window.location.origin}/docente/soporte`)) : ''
 
   const { recargar: recargarComentarios } = comentarios
   const { recargar: recargarHistorial } = historial
@@ -99,7 +115,7 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, onCerrar
     setOcupado(true)
     setError('')
     try {
-      await comentarTicket(ticket.id, texto)
+      await comentarTicket(ticket.id, texto, ticket.origen === 'docente' && alDocente)
       setTexto('')
       await refrescar()
     } catch (err) {
@@ -137,8 +153,9 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, onCerrar
         {ticket.archivado && <Badge color="slate">Archived</Badge>}
         {vencido(ticket) && <Badge color="rose">Overdue</Badge>}
         {estancado(ticket) && <Badge color="peach">Stalled · no activity for {diasSinMovimiento(ticket)} days</Badge>}
+        {ticket.origen === 'docente' && <Badge color="brand">Teacher question{ticket.docente_nombre ? ` · ${ticket.docente_nombre}` : ''}</Badge>}
         <span>
-          Created by {nombreCorto(nombre(ticket.creado_por), 'someone')} · {fechaHora(ticket.created_at)}
+          Created by {ticket.origen === 'docente' ? ticket.docente_nombre || 'a teacher' : nombreCorto(nombre(ticket.creado_por), 'someone')} · {fechaHora(ticket.created_at)}
         </span>
       </div>
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
@@ -166,7 +183,8 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, onCerrar
               {comentarios.datos.map((c) => (
                 <li key={c.id} className="rounded-xl bg-slate-50 px-3 py-2">
                   <p className="text-xs text-slate-500">
-                    <span className="font-medium text-slate-700">{nombreCorto(nombre(c.autor_id), 'Someone')}</span> · {fechaHora(c.created_at)}
+                    <span className="font-medium text-slate-700">{ticket.origen === 'docente' && c.autor_id === ticket.docente_user_id ? ticket.docente_nombre || 'Teacher' : nombreCorto(nombre(c.autor_id), 'Someone')}</span> · {fechaHora(c.created_at)}
+                    {ticket.origen === 'docente' && (c.visible_docente ? <span className="ml-1.5 rounded-full bg-brand-100 px-1.5 py-px text-[10px] font-semibold text-brand-700">Teacher sees this</span> : <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 py-px text-[10px] font-semibold text-slate-600">Internal</span>)}
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-800">{c.texto}</p>
                 </li>
@@ -176,13 +194,33 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, onCerrar
             </ul>
             {!ticket.archivado && (
               <form onSubmit={enviar} className="mt-2 space-y-2">
-                <Field as="textarea" rows={2} aria-label="New comment" placeholder="Write a comment…" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={2000} />
-                <div className="flex justify-end">
+                <Field as="textarea" rows={2} aria-label="New comment" placeholder={ticket.origen === 'docente' && alDocente ? 'Write your answer to the teacher…' : 'Write a comment…'} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={2000} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {ticket.origen === 'docente' ? (
+                    <label className="flex items-center gap-2 text-xs text-slate-600">
+                      <input type="checkbox" checked={alDocente} onChange={(e) => setAlDocente(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-brand-600" />
+                      Reply to the teacher (uncheck for an internal note)
+                    </label>
+                  ) : (
+                    <span />
+                  )}
                   <Button type="submit" variant="secondary" disabled={ocupado || !texto.trim()}>
-                    Comentar
+                    {ticket.origen === 'docente' && alDocente ? 'Reply' : 'Comentar'}
                   </Button>
                 </div>
               </form>
+            )}
+            {ticket.origen === 'docente' && (
+              <div className="mt-3 rounded-xl bg-brand-50 px-3 py-2.5 text-xs text-brand-800">
+                {whatsapp ? (
+                  <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:underline">
+                    <Icon name="mail" className="h-4 w-4" /> Send update via WhatsApp
+                  </a>
+                ) : (
+                  <span>{celular ? 'The phone number on file does not look valid.' : 'This teacher has no phone number on file.'}</span>
+                )}
+                <p className="mt-1 text-brand-700/80">Opens WhatsApp with the message ready: you only press send. The answer itself stays in the ticket.</p>
+              </div>
             )}
             {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           </section>

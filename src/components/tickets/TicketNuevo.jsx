@@ -13,7 +13,7 @@ const sumarDias = (fecha, n) => {
   return d.toISOString().slice(0, 10)
 }
 
-function Seccion({ numero, titulo, children }) {
+export function Seccion({ numero, titulo, children }) {
   return (
     <section>
       <h3 className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-slate-900">
@@ -26,7 +26,7 @@ function Seccion({ numero, titulo, children }) {
 }
 
 // Opción como tarjeta: icono, nombre y explicación siempre visibles; la elegida se resalta.
-function Opcion({ activo, onClick, icono, colorIcono = 'bg-brand-100 text-brand-700', titulo, texto }) {
+export function Opcion({ activo, onClick, icono, colorIcono = 'bg-brand-100 text-brand-700', titulo, texto }) {
   return (
     <button
       type="button"
@@ -50,6 +50,38 @@ function Opcion({ activo, onClick, icono, colorIcono = 'bg-brand-100 text-brand-
         </span>
       )}
     </button>
+  )
+}
+
+// Tarjetas para elegir el área (las mismas en el panel y en el portal del docente).
+export function SelectorArea({ valor, onChange }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Area">
+      {AREAS.map((a) => {
+        const on = valor === a.value
+        return (
+          <button
+            key={a.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(a.value)}
+            className={`group relative flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${on ? 'border-brand-500 bg-brand-50/60 ring-1 ring-brand-500' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}
+          >
+            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-inset transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6 ${on ? 'scale-110' : ''} ${a.chip}`}>
+              <Icon name={a.icono} className="h-4 w-4" />
+            </span>
+            <span className="text-sm font-semibold leading-tight text-slate-900">{a.label}</span>
+            <span className="text-[11px] leading-snug text-slate-500">{a.cuando}</span>
+            {on && (
+              <span aria-hidden className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-white">
+                <Icon name="check" className="h-3 w-3" />
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -89,32 +121,7 @@ export default function TicketNuevo({ personal, miId, onCerrar, onCreado }) {
         </Seccion>
 
         <Seccion numero="2" titulo="Which area is it for?">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Area">
-            {AREAS.map((a) => {
-              const on = f.area === a.value
-              return (
-                <button
-                  key={a.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => poner('area', a.value)}
-                  className={`group relative flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${on ? 'border-brand-500 bg-brand-50/60 ring-1 ring-brand-500' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}
-                >
-                  <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-inset transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6 ${on ? 'scale-110' : ''} ${a.chip}`}>
-                    <Icon name={a.icono} className="h-4 w-4" />
-                  </span>
-                  <span className="text-sm font-semibold leading-tight text-slate-900">{a.label}</span>
-                  <span className="text-[11px] leading-snug text-slate-500">{a.cuando}</span>
-                  {on && (
-                    <span aria-hidden className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-white">
-                      <Icon name="check" className="h-3 w-3" />
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
+          <SelectorArea valor={f.area} onChange={(v) => poner('area', v)} />
         </Seccion>
 
         <div className="grid gap-4 lg:grid-cols-2">

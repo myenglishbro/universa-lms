@@ -15,6 +15,7 @@ import { actualizarTicket, listarTickets, personalTickets, suscribirTickets } fr
 
 const VISTAS = [
   { id: 'todos', label: 'All' },
+  { id: 'docentes', label: 'Teacher questions' },
   { id: 'mios', label: 'My tickets' },
   { id: 'creados', label: 'Created by me' },
   { id: 'urgentes', label: 'Urgent' },

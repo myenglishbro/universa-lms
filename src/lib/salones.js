@@ -64,6 +64,10 @@ export function diasParaFin(salon) {
   return Math.round((new Date(`${fin}T00:00:00`) - new Date(`${hoyLima()}T00:00:00`)) / 86400000)
 }
 
+// ¿El salón sigue ocupando a su docente? No si está finalizado ni si ya pasó su fecha de fin (el docente queda libre aunque nadie lo haya marcado).
+// Es la misma regla de la base de datos al revisar choques de horario.
+export const salonOcupaDocente = (salon, hoy = hoyLima()) => salon.estado !== 'finalizado' && !(salon.fechaFin && salon.fechaFin < hoy)
+
 export function proximoAFinalizar(salon) {
   const dias = diasParaFin(salon)
   return salon.estado === 'en_curso' && dias !== null && dias <= DIAS_ALERTA_FIN

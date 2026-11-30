@@ -23,7 +23,8 @@ export const crearTicket = (t) =>
   })
 // cambios: solo las claves a modificar (titulo, descripcion, tipo, prioridad, estado, area, responsables [lista de usuarios], fecha_limite).
 export const actualizarTicket = (id, cambios) => rpc('ticket_actualizar', { p_id: id, p_cambios: cambios })
-export const comentarTicket = (id, texto) => rpc('ticket_comentar', { p_id: id, p_texto: texto })
+// `visibleDocente`: en una consulta de docente, el mensaje lo ve también el docente (si no, es un comentario interno).
+export const comentarTicket = (id, texto, visibleDocente = false) => rpc('ticket_comentar', { p_id: id, p_texto: texto, p_visible_docente: visibleDocente })
 // Guarda la lista completa de pasos [{ id, texto, hecho }] y devuelve la lista normalizada.
 export const guardarChecklist = (id, items) => rpc('ticket_checklist_guardar', { p_id: id, p_items: items })
 export const archivarTicket = (id, archivar = true) => rpc('ticket_archivar', { p_id: id, p_archivar: archivar })
@@ -37,3 +38,11 @@ export function suscribirTickets(tablas, alCambiar, filtro) {
   canal.subscribe()
   return () => supabase.removeChannel(canal)
 }
+
+// Consultas del docente (portal): solo ve las suyas y los mensajes dirigidos a él.
+export const crearConsulta = (c) => rpc('consulta_docente_crear', { p_titulo: c.titulo, p_descripcion: c.descripcion, p_area: c.area, p_tipo: c.tipo, p_prioridad: c.prioridad, p_fecha_limite: c.fecha_limite || null, p_responsables: c.responsables ?? [] })
+export const personalConsultas = () => rpc('consulta_docente_personal')
+export const misConsultas = () => rpc('consultas_docente_mias')
+export const mensajesConsulta = (id) => rpc('consulta_docente_mensajes', { p_id: id })
+export const responderConsulta = (id, texto) => rpc('consulta_docente_comentar', { p_id: id, p_texto: texto })
+export const consultasSinLeer = () => rpc('consultas_docente_sin_leer')

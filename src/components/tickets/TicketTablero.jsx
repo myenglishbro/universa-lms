@@ -90,6 +90,7 @@ function Tarjeta({ ticket, nombre, flotante = false, posicion = 0, onCompletar, 
         <div className="min-w-0 flex-1 pr-6">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
             <span className="truncate">{area ? area.label : 'No area'}</span>
+            {ticket.origen === 'docente' && <span className="rounded-full bg-brand-100 px-1.5 py-px text-[10px] normal-case tracking-normal text-brand-700" title={ticket.docente_nombre ? `Question from ${ticket.docente_nombre}` : 'Teacher question'}>Teacher</span>}
             {ticket.prioridad === 'urgente' && <span className="rounded-full bg-rose-600 px-1.5 py-px text-[10px] normal-case tracking-normal text-white">Urgent</span>}
             {ticket.prioridad === 'alta' && <span className="rounded-full bg-peach-100 px-1.5 py-px text-[10px] normal-case tracking-normal text-peach-700">High</span>}
           </p>
