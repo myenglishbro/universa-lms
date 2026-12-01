@@ -77,7 +77,9 @@ export function resumenCsv(filas, periodo) {
 export const sePaga = (f) => (f.dictada ?? !!f.entrada) && !f.excluida
 
 const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const montoClase = (f, precio) => (precio == null ? null : Math.round((Number(f.minutos_programados) / 60) * Number(precio) * 100) / 100)
+// Minutos que se pagan de una clase: los corregidos por administración o, si no hay, los programados.
+export const minutosPagados = (f) => Number(f.minutos_pagados ?? f.minutos_programados) || 0
+export const montoClase = (f, precio) => (precio == null ? null : Math.round((minutosPagados(f) / 60) * Number(precio) * 100) / 100)
 
 // Reporte de pago de un docente en el periodo, como página HTML lista para imprimir o guardar como PDF.
 // grupos: [{ s: fila del resumen (salón o paquete), clases: filas del detalle de ese grupo }].
@@ -89,12 +91,12 @@ export function reportePagoHtml(docente, periodo, grupos) {
       const pagadas = clases.filter(sePaga)
       const excluidas = clases.filter((f) => (f.dictada ?? !!f.entrada) && f.excluida)
       const filas = pagadas
-        .map((f) => `<tr><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td class="r">${esc(fmtMinutos(f.minutos_programados))}</td><td class="r">${esc(fmtSoles(montoClase(f, s.precio_hora)))}</td></tr>`)
+        .map((f) => `<tr><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td class="r">${esc(fmtMinutos(minutosPagados(f)))}${f.motivo_minutos ? `<br><small>scheduled ${esc(fmtMinutos(f.minutos_programados))} · ${esc(f.motivo_minutos)}</small>` : ''}</td><td class="r">${esc(fmtSoles(montoClase(f, s.precio_hora)))}</td></tr>`)
         .join('')
       const filasExcl = excluidas
         .map((f) => `<tr class="x"><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td colspan="2">Not paid: ${esc(f.motivo_exclusion)}</td></tr>`)
         .join('')
-      return `<h2>${esc(s.salon)} <small>${esc(s.servicio ?? '')} · ${s.precio_hora == null ? 'no rate' : esc(fmtSoles(s.precio_hora)) + ' / h'}</small></h2>
+      return `<h2>${esc(s.salon)} <small>${esc(s.servicio ?? '')} · ${s.precio_hora == null ? 'no rate' : esc(fmtSoles(s.precio_hora)) + ' / h'}${s.precio_ajustado ? ` (adjusted; standard ${esc(fmtSoles(s.precio_base))})` : ''}</small></h2>
 <table><thead><tr><th>Date</th><th>Time</th><th class="r">Hours</th><th class="r">Amount</th></tr></thead><tbody>${filas || '<tr><td colspan="4">No paid classes.</td></tr>'}${filasExcl}</tbody>
 <tfoot><tr><td colspan="2">Subtotal · ${pagadas.length} class${pagadas.length === 1 ? '' : 'es'}</td><td class="r">${esc(fmtMinutos(s.minutos_pagables))}</td><td class="r">${esc(fmtSoles(s.monto))}</td></tr></tfoot></table>`
     })

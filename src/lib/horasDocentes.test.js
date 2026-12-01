@@ -76,3 +76,12 @@ test('una clase dictada y excluida no se paga; el reporte la lista con su motivo
   assert.match(html, /Not paid: Llegó tarde &lt;20 min&gt;/)
   assert.match(html, /S\/ 14\.00/)
 })
+
+test('los minutos corregidos y la tarifa ajustada recalculan el monto de la clase', async () => {
+  const { minutosPagados, montoClase } = await import('./horasDocentes.js')
+  const f = { minutos_programados: 60, minutos_pagados: 30, motivo_minutos: 'Duró 30 min' }
+  assert.equal(minutosPagados(f), 30)
+  assert.equal(montoClase(f, 14), 7)
+  assert.equal(minutosPagados({ minutos_programados: 60 }), 60)
+  assert.equal(montoClase({ minutos_programados: 60 }, null), null)
+})

@@ -7,7 +7,7 @@ import Icon from '../components/ui/Icon'
 import Modal from '../components/ui/Modal'
 import PageHeader from '../components/ui/PageHeader'
 import useCarga from '../hooks/useCarga'
-import { aInputLima, deInputLima, etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, horaLima, moverPeriodo, periodoDe, porDocente, reportePagoHtml, resumenCsv, sePaga, totales } from '../lib/horasDocentes'
+import { aInputLima, deInputLima, etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, horaLima, moverPeriodo, periodoDe, porDocente, minutosPagados, montoClase, reportePagoHtml, resumenCsv, sePaga, totales } from '../lib/horasDocentes'
 import { formatFecha } from '../lib/salones'
 import * as servicioReal from '../services/horas'
 
@@ -219,6 +219,107 @@ function MotivoExclusion({ fila, onClose, onConfirmar }) {
   )
 }
 
+// Corrige los minutos que se pagan de una clase (p. ej. 30 en vez de 60). Vacío o «Use scheduled time» vuelve a lo programado.
+function MinutosClase({ fila, onClose, onGuardar }) {
+  const [minutos, setMinutos] = useState(String(minutosPagados(fila)))
+  const [motivo, setMotivo] = useState(fila.motivo_minutos ?? '')
+  const [guardando, setGuardando] = useState(false)
+  const [falla, setFalla] = useState('')
+  const ejecutar = async (quitar) => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onGuardar(quitar ? null : Number(minutos), motivo)
+      onClose()
+    } catch (e) {
+      setFalla(e.message)
+      setGuardando(false)
+    }
+  }
+  const n = Number(minutos)
+  return (
+    <Modal title="Change the paid time" subtitulo={`${fila.salon} · ${formatFecha(fila.fecha)} · scheduled ${fila.hora_inicio.slice(0, 5)}–${fila.hora_fin.slice(0, 5)} (${fmtMinutos(fila.minutos_programados)})`} onClose={onClose}>
+      <div className="space-y-4">
+        <Field label="Minutes to pay" type="number" min={1} max={720} value={minutos} onChange={(e) => setMinutos(e.target.value)} autoFocus />
+        <Field label="Reason" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="E.g. The class only lasted 30 minutes" maxLength={300} />
+        {falla && (
+          <p role="alert" className="text-sm text-rose-700">
+            {falla}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-between gap-2">
+          {fila.motivo_minutos ? (
+            <Button type="button" variant="ghost" onClick={() => ejecutar(true)} disabled={guardando}>
+              Use scheduled time
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => ejecutar(false)} disabled={guardando || !(n >= 1 && n <= 720) || motivo.trim().length < 3}>
+              {guardando ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// Tarifa por hora propia de este docente en un salón o paquete, solo para el periodo mostrado.
+function TarifaGrupo({ grupo, onClose, onGuardar }) {
+  const [precio, setPrecio] = useState(grupo.precio_hora == null ? '' : String(grupo.precio_hora))
+  const [motivo, setMotivo] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const [falla, setFalla] = useState('')
+  const ejecutar = async (quitar) => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onGuardar(quitar ? null : Number(precio), motivo)
+      onClose()
+    } catch (e) {
+      setFalla(e.message)
+      setGuardando(false)
+    }
+  }
+  const n = Number(precio)
+  return (
+    <Modal title="Change the rate per hour" subtitulo={`${grupo.salon} · standard rate ${fmtSoles(grupo.precio_base ?? grupo.precio_hora)} / h`} onClose={onClose}>
+      <div className="space-y-4">
+        <Field label="Rate per hour (S/)" type="number" min={0} max={1000} step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} autoFocus />
+        <Field label="Reason" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="E.g. Agreed rate for this classroom" maxLength={300} />
+        <p className="text-xs text-slate-500">It only applies to this teacher in this classroom during the selected period. All its classes are recalculated.</p>
+        {falla && (
+          <p role="alert" className="text-sm text-rose-700">
+            {falla}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-between gap-2">
+          {grupo.precio_ajustado ? (
+            <Button type="button" variant="ghost" onClick={() => ejecutar(true)} disabled={guardando}>
+              Use the standard rate
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => ejecutar(false)} disabled={guardando || precio === '' || !(n >= 0 && n <= 1000) || motivo.trim().length < 3}>
+              {guardando ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 // Motivo por el que una clase no se paga.
 function motivoNoPaga(f, hoy) {
   if (f.excluida) return <Badge color="slate">Excluded</Badge>
@@ -233,6 +334,8 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
   const detalle = useCarga(cargar, [])
   const [editando, setEditando] = useState(null)
   const [excluyendo, setExcluyendo] = useState(null)
+  const [minutando, setMinutando] = useState(null)
+  const [tarifando, setTarifando] = useState(null)
   const [falla, setFalla] = useState('')
   const hoy = hoyLima()
   if (detalle.error) return <p className="px-4 py-3 text-sm text-red-600">Could not load the classes: {detalle.error}</p>
@@ -243,6 +346,7 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
     const pagadas = todas.filter(sePaga)
     return { s, todas, pagadas, noPagadas: todas.filter((f) => !pagadas.includes(f)) }
   })
+  const grupoPrecio = (f) => docente.salones.find((x) => x.salon_id === f.salon_id)?.precio_hora
   const actualizar = () => Promise.all([detalle.recargar(), onCambio()])
   const alternar = async (f, excluir, motivo) => {
     setFalla('')
@@ -253,6 +357,14 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
       if (excluir) throw e
       setFalla(e.message)
     }
+  }
+  const guardarMinutos = async (f, minutos, motivo) => {
+    await servicio.ajustarMinutosClase(f.sesion_id, f.es_paquete ? 'paquete' : 'salon', minutos, motivo)
+    await actualizar()
+  }
+  const guardarTarifa = async (g, precio, motivo) => {
+    await servicio.fijarTarifaGrupo(docente.docente_id, g.salon_id, periodo.desde, precio, motivo)
+    await actualizar()
   }
   const abrirReporte = () => {
     const ventana = window.open('', '_blank')
@@ -285,6 +397,12 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
                   <span>
                     {s.alumnos} student{s.alumnos === 1 ? '' : 's'} · {s.precio_hora == null ? 'no rate' : `${fmtSoles(s.precio_hora)} / h`}
                   </span>
+                  {s.precio_ajustado && <Badge color="peach">Adjusted rate · standard {fmtSoles(s.precio_base)}</Badge>}
+                  {puedeEditar && (
+                    <button type="button" onClick={() => setTarifando(s)} className="rounded-md p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label={`Change the rate of ${s.salon}`} title="Change the rate per hour">
+                      <Icon name="pencil" className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
               <p className="text-right text-xs text-slate-500">
@@ -302,6 +420,7 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
                       <th className="w-10 px-3 py-2">Pay</th>
                       <th className="px-2 py-2">Date</th>
                       <th className="px-2 py-2">Scheduled</th>
+                      <th className="px-2 py-2">To pay</th>
                       <th className="px-2 py-2">Entry</th>
                       <th className="px-2 py-2">Exit</th>
                       <th className="px-2 py-2">Late</th>
@@ -325,6 +444,23 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
                           </td>
                           <td className="whitespace-nowrap px-2 py-2">
                             {f.hora_inicio.slice(0, 5)}–{f.hora_fin.slice(0, 5)} <span className="text-xs text-slate-400">({fmtMinutos(f.minutos_programados)})</span>
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-2">
+                            {paga ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className={f.motivo_minutos ? 'font-semibold text-peach-700' : ''} title={f.motivo_minutos ?? undefined}>
+                                  {fmtMinutos(minutosPagados(f))}
+                                </span>
+                                <span className="text-xs text-slate-500">{fmtSoles(montoClase(f, grupoPrecio(f)))}</span>
+                                {puedeEditar && (
+                                  <button type="button" onClick={() => setMinutando(f)} className="rounded-md p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label="Change the paid time" title="Change the paid time">
+                                    <Icon name="pencil" className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                           <td className="px-2 py-2 font-medium">{horaLima(f.entrada) || '—'}</td>
                           <td className="px-2 py-2">{paga ? horaLima(f.salida) || (f.es_paquete ? '—' : <span className="text-xs text-peach-700">not marked</span>) : '—'}</td>
@@ -351,6 +487,8 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
         )
       })}
       {editando && <AjustarMarca fila={editando} servicio={servicio} onClose={() => setEditando(null)} onGuardado={actualizar} />}
+      {minutando && <MinutosClase fila={minutando} onClose={() => setMinutando(null)} onGuardar={(m, motivo) => guardarMinutos(minutando, m, motivo)} />}
+      {tarifando && <TarifaGrupo grupo={tarifando} onClose={() => setTarifando(null)} onGuardar={(precio, motivo) => guardarTarifa(tarifando, precio, motivo)} />}
       {excluyendo && <MotivoExclusion fila={excluyendo} onClose={() => setExcluyendo(null)} onConfirmar={(motivo) => alternar(excluyendo, true, motivo)} />}
     </div>
   )
