@@ -14,3 +14,5 @@ export const ajustarMarca = (sesionId, entrada, salida, nota) => rpc('ajustar_ma
 export const tarifasPago = () => rpc('tarifas_pago')
 export const asignarServicioSalon = (salonId, servicio) => rpc('asignar_servicio_salon', { p_salon: salonId, p_servicio: servicio })
 export const marcarNativo = (docenteId, nativo) => rpc('marcar_docente_nativo', { p_docente: docenteId, p_nativo: nativo })
+// Administración: sacar una clase del pago (con motivo) o devolverla. origen: 'salon' | 'paquete'.
+export const excluirClasePago = (claseId, origen, excluir, motivo) => rpc('excluir_clase_pago', { p_clase: claseId, p_origen: origen, p_excluir: excluir, p_motivo: motivo || null })

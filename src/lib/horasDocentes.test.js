@@ -64,3 +64,15 @@ test('soles', () => {
   assert.equal(fmtSoles(1234.5), 'S/ 1,234.50')
   assert.equal(fmtSoles(null), '—')
 })
+
+test('una clase dictada y excluida no se paga; el reporte la lista con su motivo', async () => {
+  const { sePaga, reportePagoHtml } = await import('./horasDocentes.js')
+  const a = { sesion_id: '1', fecha: '2026-12-01', hora_inicio: '18:00:00', hora_fin: '19:00:00', minutos_programados: 60, dictada: true, excluida: false }
+  const b = { ...a, sesion_id: '2', fecha: '2026-12-02', excluida: true, motivo_exclusion: 'Llegó tarde <20 min>' }
+  assert.equal(sePaga(a), true)
+  assert.equal(sePaga(b), false)
+  assert.equal(sePaga({ ...a, dictada: false }), false)
+  const html = reportePagoHtml({ docente: 'Ana' }, { desde: '2026-11-28', hasta: '2026-12-27' }, [{ s: { salon: 'A1', servicio: 'Programa Continuo', precio_hora: 14, minutos_pagables: 60, monto: 14 }, clases: [a, b] }])
+  assert.match(html, /Not paid: Llegó tarde &lt;20 min&gt;/)
+  assert.match(html, /S\/ 14\.00/)
+})

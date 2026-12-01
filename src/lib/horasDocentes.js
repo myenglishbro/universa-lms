@@ -49,7 +49,7 @@ export const deInputLima = (valor) => (valor ? `${valor}:00-05:00` : null)
 
 // Suma de las filas del resumen (por docente, por salón o todo).
 export function totales(filas) {
-  const t = { programadas: 0, dictadas: 0, sin_marca: 0, minutos_programados: 0, minutos_pagables: 0, minutos_tarde: 0, monto: 0 }
+  const t = { programadas: 0, dictadas: 0, sin_marca: 0, minutos_programados: 0, minutos_pagables: 0, minutos_tarde: 0, excluidas: 0, minutos_excluidos: 0, monto: 0 }
   for (const f of filas) for (const k of Object.keys(t)) t[k] += Number(f[k]) || 0
   t.monto = Math.round(t.monto * 100) / 100
   return t
@@ -72,3 +72,40 @@ export function resumenCsv(filas, periodo) {
   const lineas = filas.map((f) => [f.docente, f.salon, `${periodo.desde} to ${periodo.hasta}`, f.programadas, f.dictadas, f.sin_marca, horasDecimal(f.minutos_programados), horasDecimal(f.minutos_pagables), f.minutos_tarde, f.nativo ? 'Yes' : 'No', f.servicio, f.alumnos, f.precio_hora ?? '', f.monto ?? ''])
   return `﻿${[cab, ...lineas].map((l) => l.map(celda).join(',')).join('\r\n')}`
 }
+
+// Una clase se paga cuando se dictó y administración no la excluyó.
+export const sePaga = (f) => (f.dictada ?? !!f.entrada) && !f.excluida
+
+const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const montoClase = (f, precio) => (precio == null ? null : Math.round((Number(f.minutos_programados) / 60) * Number(precio) * 100) / 100)
+
+// Reporte de pago de un docente en el periodo, como página HTML lista para imprimir o guardar como PDF.
+// grupos: [{ s: fila del resumen (salón o paquete), clases: filas del detalle de ese grupo }].
+export function reportePagoHtml(docente, periodo, grupos) {
+  const total = grupos.reduce((a, g) => a + (Number(g.s.monto) || 0), 0)
+  const minutos = grupos.reduce((a, g) => a + (Number(g.s.minutos_pagables) || 0), 0)
+  const bloques = grupos
+    .map(({ s, clases }) => {
+      const pagadas = clases.filter(sePaga)
+      const excluidas = clases.filter((f) => (f.dictada ?? !!f.entrada) && f.excluida)
+      const filas = pagadas
+        .map((f) => `<tr><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td class="r">${esc(fmtMinutos(f.minutos_programados))}</td><td class="r">${esc(fmtSoles(montoClase(f, s.precio_hora)))}</td></tr>`)
+        .join('')
+      const filasExcl = excluidas
+        .map((f) => `<tr class="x"><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td colspan="2">Not paid: ${esc(f.motivo_exclusion)}</td></tr>`)
+        .join('')
+      return `<h2>${esc(s.salon)} <small>${esc(s.servicio ?? '')} · ${s.precio_hora == null ? 'no rate' : esc(fmtSoles(s.precio_hora)) + ' / h'}</small></h2>
+<table><thead><tr><th>Date</th><th>Time</th><th class="r">Hours</th><th class="r">Amount</th></tr></thead><tbody>${filas || '<tr><td colspan="4">No paid classes.</td></tr>'}${filasExcl}</tbody>
+<tfoot><tr><td colspan="2">Subtotal · ${pagadas.length} class${pagadas.length === 1 ? '' : 'es'}</td><td class="r">${esc(fmtMinutos(s.minutos_pagables))}</td><td class="r">${esc(fmtSoles(s.monto))}</td></tr></tfoot></table>`
+    })
+    .join('')
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Payment report · ${esc(docente.docente)}</title><style>
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;margin:32px;font-size:13px}h1{font-size:20px;margin:0}p.s{color:#64748b;margin:4px 0 20px}
+h2{font-size:14px;margin:20px 0 6px}h2 small{font-weight:400;color:#64748b}table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{font-size:11px;text-transform:uppercase;color:#64748b}.r{text-align:right}tr.x td{color:#94a3b8;text-decoration:none;font-style:italic}tfoot td{font-weight:600;border-top:2px solid #cbd5e1}
+.t{margin-top:24px;padding:12px;border:2px solid #0f172a;display:flex;justify-content:space-between;font-size:16px;font-weight:700}
+@media print{body{margin:12mm}}</style></head><body>
+<h1>Teacher payment report</h1><p class="s">${esc(docente.docente)} · period ${esc(etiquetaPeriodo(periodo))}</p>
+${bloques}<div class="t"><span>Total · ${esc(fmtMinutos(minutos))}</span><span>${esc(fmtSoles(Math.round(total * 100) / 100))}</span></div></body></html>`
+}
+const formatoFecha = (f) => corta(f, { weekday: 'short', month: 'short', day: 'numeric' })
