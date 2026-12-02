@@ -38,9 +38,9 @@ export default function AlumnosPaquete({ paquete: p, servicio, alumnos, puedeEdi
 
   const matriculados = (lista ?? []).map((m) => m.alumnoId)
   return (
-    <Card className="mb-6 p-4">
+    <Card className="p-5">
       <h2 className="mb-3 text-sm font-semibold text-slate-900">
-        Students in this package {lista && <span className="font-normal text-slate-500">({lista.length})</span>}
+        Students {lista && <span className="font-normal text-slate-500">({lista.length})</span>}
       </h2>
       {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
       {lista === null && !error && <p className="text-sm text-slate-500">Loading…</p>}
@@ -48,7 +48,10 @@ export default function AlumnosPaquete({ paquete: p, servicio, alumnos, puedeEdi
         <ul className="divide-y divide-slate-100">
           {lista.map((m) => (
             <li key={m.matriculaId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700" aria-hidden="true">
+                  {m.nombre.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}
+                </span>
                 {onVerAlumno ? (
                   <button type="button" className="font-medium text-slate-900 hover:text-brand-700" onClick={() => onVerAlumno(m.alumnoId)}>
                     {m.nombre}

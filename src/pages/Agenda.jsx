@@ -104,6 +104,9 @@ export default function Agenda({
     setModal(null)
   }
 
+  // Los paquetes con salón se programan en su salón: aquí solo los que no lo tienen.
+  const sinSalon = paquetes.paquetes.filter((p) => !p.salon_id)
+  const puedeProgramar = puedeEditar && sinSalon.length > 0
   const paqueteDe = (id) => paquetes.paquetes.find((p) => p.id === id) ?? { id, libres: 0 }
   const claseDe = (i) => ({ id: i.id, docente_id: i.docenteId || null, fecha: i.fecha, hora_inicio: i.horaInicio, hora_fin: i.horaFin, minutos: i.minutos, nota: '' })
 
@@ -139,7 +142,7 @@ export default function Agenda({
         title="Academic agenda"
         description="The week's schedule: all the academy's classes in one place"
         action={
-          puedeEditar && (
+          puedeProgramar && (
             <Button onClick={() => setModal({ tipo: 'programar' })}>
               <Icon name="plus" className="h-4 w-4" /> Schedule a private class
             </Button>
@@ -277,7 +280,7 @@ export default function Agenda({
                 <span className="flex items-center gap-2">
                   {d === hoy && <Badge color="brand">Today</Badge>}
                   {agenda.feriados.has(d) && <Badge color="peach">{agenda.feriados.get(d)}</Badge>}
-                  {puedeEditar && (
+                  {puedeProgramar && (
                     <button type="button" className="text-slate-400 hover:text-brand-700" aria-label={`Schedule a private class on ${diaMes(d)}`} onClick={() => setModal({ tipo: 'programar', fecha: d })}>
                       <Icon name="plus" className="h-4 w-4" />
                     </button>
@@ -321,7 +324,7 @@ export default function Agenda({
 
       {modal?.tipo === 'programar' && (
         <ProgramarParticular
-          paquetes={paquetes.paquetes}
+          paquetes={sinSalon}
           fechaInicial={modal.fecha ?? ''}
           onClose={() => setModal(null)}
           onSave={(paquete, v) => enModal(() => servicio.programarClase(paquete.id, v))}
