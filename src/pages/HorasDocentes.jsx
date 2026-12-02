@@ -320,6 +320,55 @@ function TarifaGrupo({ grupo, onClose, onGuardar }) {
   )
 }
 
+// Marca el periodo de un docente como pagado (con el monto a la vista) o lo reabre.
+function PagarPeriodo({ docente, periodo, pago, onClose, onConfirmar }) {
+  const [nota, setNota] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const [falla, setFalla] = useState('')
+  const confirmar = async () => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onConfirmar(!pago, nota)
+      onClose()
+    } catch (e) {
+      setFalla(e.message)
+      setGuardando(false)
+    }
+  }
+  return (
+    <Modal title={pago ? 'Reopen this period' : 'Mark as paid'} subtitulo={`${docente.docente} · ${etiquetaPeriodo(periodo)}`} onClose={onClose}>
+      <div className="space-y-4">
+        {pago ? (
+          <p className="text-sm text-slate-700">
+            Paid on {new Date(pago.pagado_at).toLocaleDateString('en-GB', { timeZone: 'America/Lima' })}: <strong>{fmtSoles(pago.monto)}</strong> for {fmtMinutos(pago.minutos)}. Reopening lets you correct classes, minutes, rates and marks again.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-slate-700">
+              You are about to mark <strong>{fmtSoles(docente.monto)}</strong> for {fmtMinutos(docente.minutos_pagables)} as paid. Its classes will show <strong>Paid</strong> in the classroom calendar and this period will be locked for this teacher until you reopen it.
+            </p>
+            <Field label="Note (optional)" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="E.g. Bank transfer 04/12" maxLength={300} />
+          </>
+        )}
+        {falla && (
+          <p role="alert" className="text-sm text-rose-700">
+            {falla}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="button" onClick={confirmar} disabled={guardando}>
+            {guardando ? 'Saving…' : pago ? 'Reopen period' : 'Mark as paid'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 // Motivo por el que una clase no se paga.
 function motivoNoPaga(f, hoy) {
   if (f.excluida) return <Badge color="slate">Excluded</Badge>
@@ -329,7 +378,8 @@ function motivoNoPaga(f, hoy) {
 }
 
 // Clase por clase de un docente en el periodo, agrupadas por salón o paquete. Solo se listan las que se pagan, salvo que se pida ver las demás.
-function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mostrarNoPagadas, onCambio }) {
+function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloqueado = false, servicio, servicios, mostrarNoPagadas, onCambio }) {
+  const puedeEditar = puedeEditarBase && !bloqueado
   const cargar = useCallback(() => servicio.detalleHoras(periodo.desde, periodo.hasta, docente.docente_id), [servicio, periodo, docente.docente_id])
   const detalle = useCarga(cargar, [])
   const [editando, setEditando] = useState(null)
@@ -377,7 +427,7 @@ function DetalleDocente({ periodo, docente, puedeEditar, servicio, servicios, mo
   return (
     <div className="space-y-3 bg-slate-50/60 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">{puedeEditar ? 'Untick a class to leave it out of the payment; the amount updates.' : 'Classes counted in the payment.'}</p>
+        <p className="text-xs text-slate-500">{bloqueado ? 'This period is paid: reopen it to change anything.' : puedeEditar ? 'Untick a class to leave it out of the payment; the amount updates.' : 'Classes counted in the payment.'}</p>
         <Button type="button" variant="secondary" onClick={abrirReporte}>
           <Icon name="copy" className="h-4 w-4" /> Payment report
         </Button>
@@ -505,6 +555,10 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
   const servicios = [...new Map(tarifas.datos.map((r) => [r.servicio, r.servicio_nombre])).entries()]
   const [salonFiltro, setSalonFiltro] = useState('')
   const [mostrarNoPagadas, setMostrarNoPagadas] = useState(false)
+  const [pagando, setPagando] = useState(null) // docente cuyo pago se confirma
+  const cargarPagos = useCallback(() => servicio.pagosPeriodo(periodo.desde), [servicio, periodo])
+  const pagos = useCarga(cargarPagos, [])
+  const pagoDe = (id) => pagos.datos.find((p) => p.docente_id === id) ?? null
   useEffect(() => setAbierto(null), [periodo])
 
   const filas = salonFiltro ? resumen.datos.filter((f) => f.salon_id === salonFiltro) : resumen.datos
@@ -600,6 +654,7 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
                             <span className="inline-flex items-center gap-2">
                               <Icon name="down" className={`h-4 w-4 text-slate-400 transition-transform ${abierto === d.docente_id ? '' : '-rotate-90'}`} />
                               {d.docente}
+                              {pagoDe(d.docente_id) && <Badge color="brand">Paid</Badge>}
                             </span>
                           </td>
                           <td className="px-2 py-2.5 text-center">{d.programadas}</td>
@@ -614,12 +669,19 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
                           <>
                             <tr className="bg-slate-50/40">
                               <td colSpan={8} className="py-1.5 pl-11 pr-4">
-                                <MarcaNativo docente={d} puedeEditar={puedeEditar} servicio={servicio} onCambio={resumen.recargar} />
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <MarcaNativo docente={d} puedeEditar={puedeEditar && !pagoDe(d.docente_id)} servicio={servicio} onCambio={resumen.recargar} />
+                                  {puedeEditar && (
+                                    <Button type="button" variant={pagoDe(d.docente_id) ? 'ghost' : 'primary'} className="px-3 py-1 text-xs" onClick={() => setPagando(d)}>
+                                      {pagoDe(d.docente_id) ? 'Paid · reopen' : 'Mark as paid'}
+                                    </Button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                             <tr>
                               <td colSpan={8} className="p-0">
-                                <DetalleDocente periodo={periodo} docente={d} puedeEditar={puedeEditar} servicio={servicio} servicios={servicios} mostrarNoPagadas={mostrarNoPagadas} onCambio={resumen.recargar} />
+                                <DetalleDocente periodo={periodo} docente={d} puedeEditar={puedeEditar} bloqueado={!!pagoDe(d.docente_id)} servicio={servicio} servicios={servicios} mostrarNoPagadas={mostrarNoPagadas} onCambio={resumen.recargar} />
                               </td>
                             </tr>
                           </>
@@ -632,6 +694,18 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
             )}
           </Card>
         </>
+      )}
+      {pagando && (
+        <PagarPeriodo
+          docente={pagando}
+          periodo={periodo}
+          pago={pagoDe(pagando.docente_id)}
+          onClose={() => setPagando(null)}
+          onConfirmar={async (pagar, nota) => {
+            await servicio.marcarPeriodoPagado(pagando.docente_id, periodo.desde, periodo.hasta, pagar, nota)
+            await pagos.recargar()
+          }}
+        />
       )}
     </>
   )

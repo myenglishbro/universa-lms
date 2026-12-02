@@ -17,5 +17,8 @@ export const marcarNativo = (docenteId, nativo) => rpc('marcar_docente_nativo', 
 // Administración: minutos que se pagan de una clase (null = los programados) y tarifa por hora de un docente en un salón o paquete durante un periodo (null = la estándar).
 export const ajustarMinutosClase = (claseId, origen, minutos, motivo) => rpc('ajustar_minutos_clase', { p_clase: claseId, p_origen: origen, p_minutos: minutos, p_motivo: motivo || null })
 export const fijarTarifaGrupo = (docenteId, grupoId, desde, precio, motivo) => rpc('fijar_tarifa_grupo', { p_docente: docenteId, p_grupo: grupoId, p_desde: desde, p_precio: precio, p_motivo: motivo || null })
+// Administración: marcar (o reabrir) el periodo de un docente como pagado. pagosPeriodo lista los docentes ya pagados de un periodo.
+export const marcarPeriodoPagado = (docenteId, desde, hasta, pagado, nota) => rpc('marcar_periodo_pagado', { p_docente: docenteId, p_desde: desde, p_hasta: hasta, p_pagado: pagado, p_nota: nota || null })
+export const pagosPeriodo = (desde) => rpc('pagos_periodo', { p_desde: desde })
 // Administración: sacar una clase del pago (con motivo) o devolverla. origen: 'salon' | 'paquete'.
 export const excluirClasePago = (claseId, origen, excluir, motivo) => rpc('excluir_clase_pago', { p_clase: claseId, p_origen: origen, p_excluir: excluir, p_motivo: motivo || null })

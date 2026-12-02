@@ -34,6 +34,9 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
   // Entrada y salida del docente: si no se pueden consultar, simplemente no se muestran.
   const cargarMarcas = useCallback(() => (servicio.marcasDelSalon ? servicio.marcasDelSalon(salonId).catch(() => null) : Promise.resolve(null)), [servicio, salonId])
   const marcas = useCarga(cargarMarcas, null)
+  const cargarPagadas = useCallback(() => (servicio.clasesPagadasDelSalon ? servicio.clasesPagadasDelSalon(salonId).catch(() => null) : Promise.resolve(null)), [servicio, salonId])
+  const pagadas = useCarga(cargarPagadas, null)
+  const clasesPagadas = new Set((pagadas.datos ?? []).map((p) => p.sesion_id))
   const marcaPorSesion = new Map((marcas.datos ?? []).map((m) => [m.sesion_id, m]))
   const conGrabacion = new Set(grabaciones.datos ?? [])
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
@@ -45,7 +48,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
   const [filtro, setFiltro] = useState(null) // null = elegir solo: «To do» si hay algo por hacer; si no, «Upcoming»
   const [mostrar, setMostrar] = useState(POR_PAGINA)
 
-  const recargarTodo = () => Promise.all([clases.recargar(), progreso.recargar(), resumen.recargar(), grabaciones.recargar(), marcas.recargar(), onCambio?.()])
+  const recargarTodo = () => Promise.all([clases.recargar(), progreso.recargar(), resumen.recargar(), grabaciones.recargar(), marcas.recargar(), pagadas.recargar(), onCambio?.()])
   const pendientes = clases.datos.filter((c) => c.estado_registro === 'pendiente').length
 
   const grupos = useMemo(
@@ -160,7 +163,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                       urgente && <p className="mt-1 text-xs text-slate-500">Already held: record attendance and the topic.</p>
                     )}
                     {marcas.datos !== null && (
-                      <MarcaDocente clase={c} marca={marcaPorSesion.get(c.sesion_id) ?? null} hoy={hoy} puedeMarcar={puedeMarcar} servicio={servicio} onCambio={marcas.recargar} />
+                      <MarcaDocente clase={c} marca={marcaPorSesion.get(c.sesion_id) ?? null} pagada={clasesPagadas.has(c.sesion_id)} hoy={hoy} puedeMarcar={puedeMarcar} servicio={servicio} onCambio={marcas.recargar} />
                     )}
                   </div>
                   {c.estado_registro !== 'proxima' && (

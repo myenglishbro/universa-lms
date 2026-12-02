@@ -27,6 +27,8 @@ export const resumenDelAlumno = (alumnoId) => rpc('asistencia_resumen_alumno', {
 
 // Entrada y salida del docente en cada clase (la hora la pone el servidor). marcarEntrada devuelve { entrada, salida, zoom }.
 export const marcasDelSalon = (salonId) => rpc('marcas_salon', { p_salon: salonId })
+// Clases del salón que ya se pagaron al docente (se muestran como «Paid» en el calendario).
+export const clasesPagadasDelSalon = (salonId) => rpc('clases_pagadas_salon', { p_salon: salonId })
 export const marcarEntrada = (sesionId) => rpc('marcar_entrada', { p_sesion: sesionId })
 export const marcarSalida = (sesionId) => rpc('marcar_salida', { p_sesion: sesionId })
 export const zoomClase = () => rpc('zoom_clase')

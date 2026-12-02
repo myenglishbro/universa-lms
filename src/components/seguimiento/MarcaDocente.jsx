@@ -6,7 +6,7 @@ import { horaLima } from '../../lib/horasDocentes'
 
 // Entrada y salida del docente en una clase. El docente del salón marca (la hora la pone el servidor y se abre el Zoom);
 // administración solo la ve. Entrar antes de la hora no es problema: se guarda la hora real.
-export default function MarcaDocente({ clase, marca, hoy, puedeMarcar, servicio, onCambio }) {
+export default function MarcaDocente({ clase, marca, pagada = false, hoy, puedeMarcar, servicio, onCambio }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
@@ -43,7 +43,7 @@ export default function MarcaDocente({ clase, marca, hoy, puedeMarcar, servicio,
   const puedeEntrar = puedeMarcar && !hayMarca && !cancelada && clase.fecha === hoy
   const sinMarca = !hayMarca && !cancelada && clase.fecha < hoy
 
-  if (!hayMarca && !puedeEntrar && !sinMarca) return null
+  if (!hayMarca && !puedeEntrar && !sinMarca && !pagada) return null
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
       {hayMarca && (
@@ -78,7 +78,8 @@ export default function MarcaDocente({ clase, marca, hoy, puedeMarcar, servicio,
           {ocupado ? 'Marking…' : 'Join class and mark entry'}
         </Button>
       )}
-      {sinMarca && <Badge color="peach">No entry mark</Badge>}
+      {sinMarca && !pagada && <Badge color="peach">No entry mark</Badge>}
+      {pagada && <Badge color="brand">Paid</Badge>}
       {aviso && <span className="text-peach-700">{aviso}</span>}
       {error && (
         <span role="alert" className="text-rose-700">

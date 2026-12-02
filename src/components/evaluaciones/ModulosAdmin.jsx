@@ -16,6 +16,7 @@ export default function ModulosAdmin({ salonId, cicloDesde, cicloHasta, servicio
   const { datos, cargando, error, recargar } = useCarga(cargar, null)
   const [nuevo, setNuevo] = useState({ nombre: '', ciclo: '', aporte: '1' })
   const [rangos, setRangos] = useState({}) // moduloId → {desde, hasta}
+  const [renombrando, setRenombrando] = useState(null) // { id, nombre }
   const [aviso, setAviso] = useState('')
   const [fallo, setFallo] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -75,9 +76,34 @@ export default function ModulosAdmin({ salonId, cicloDesde, cicloHasta, servicio
             <li key={m.id} className="rounded-xl border border-slate-200 bg-white p-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div className="min-w-40 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
-                    {m.nombre} {m.ciclo != null && <Badge color="slate">Cycle {m.ciclo}</Badge>}
-                  </p>
+                  {renombrando?.id === m.id ? (
+                    // Solo cambia el nombre: ciclo y aporte se envían tal como están; las notas cuelgan del id del módulo.
+                    <form
+                      className="flex flex-wrap items-center gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        ejecutar(async () => {
+                          await servicio.guardarModulo(m.id, salonId, { nombre: renombrando.nombre, ciclo: m.ciclo, aporte: m.aporte_nivel })
+                          setRenombrando(null)
+                        }, 'Module renamed.')
+                      }}
+                    >
+                      <input autoFocus required aria-label={`New name of ${m.nombre}`} className="min-w-40 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20" value={renombrando.nombre} onChange={(e) => setRenombrando({ id: m.id, nombre: e.target.value })} />
+                      <Button type="submit" className="px-3 py-1.5" disabled={ocupado || !renombrando.nombre.trim()}>
+                        Save
+                      </Button>
+                      <Button type="button" variant="ghost" className="px-3 py-1.5" onClick={() => setRenombrando(null)}>
+                        Cancel
+                      </Button>
+                    </form>
+                  ) : (
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                      {m.nombre} {m.ciclo != null && <Badge color="slate">Cycle {m.ciclo}</Badge>}
+                      <button type="button" onClick={() => setRenombrando({ id: m.id, nombre: m.nombre })} className="rounded-md p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label={`Rename ${m.nombre}`} title="Rename module">
+                        <Icon name="pencil" className="h-3.5 w-3.5" />
+                      </button>
+                    </p>
+                  )}
                   <p className="text-xs text-slate-500">
                     {m.sesion_desde != null ? `${m.clases} classes` : 'Classes not defined'} · {m.version_id ? `out of ${m.escala}` : <span className="text-amber-600">no assessment system</span>}
                   </p>
