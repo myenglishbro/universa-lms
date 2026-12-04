@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import AgregarAdicional from '../components/docentes/AgregarAdicional'
+import RevisionAdicionales from '../components/docentes/RevisionAdicionales'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
@@ -321,7 +323,7 @@ function TarifaGrupo({ grupo, onClose, onGuardar }) {
 }
 
 // Marca el periodo de un docente como pagado (con el monto a la vista) o lo reabre.
-function PagarPeriodo({ docente, periodo, pago, onClose, onConfirmar }) {
+function PagarPeriodo({ docente, periodo, pago, pendientes = 0, onClose, onConfirmar }) {
   const [nota, setNota] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [falla, setFalla] = useState('')
@@ -348,6 +350,11 @@ function PagarPeriodo({ docente, periodo, pago, onClose, onConfirmar }) {
             <p className="text-sm text-slate-700">
               You are about to mark <strong>{fmtSoles(docente.monto)}</strong> for {fmtMinutos(docente.minutos_pagables)} as paid. Its classes will show <strong>Paid</strong> in the classroom calendar and this period will be locked for this teacher until you reopen it.
             </p>
+            {pendientes > 0 && (
+              <p role="alert" className="rounded-xl bg-peach-100 px-3 py-2 text-sm text-peach-700">
+                {pendientes} additional hour request(s) of this teacher are still pending. If you pay now, they will move to the next period when approved.
+              </p>
+            )}
             <Field label="Note (optional)" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="E.g. Bank transfer 04/12" maxLength={300} />
           </>
         )}
@@ -443,9 +450,9 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                   {s.salon} {s.es_paquete && <Badge color="slate">Package</Badge>}
                 </p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                  {s.es_paquete ? <span>{s.servicio ?? '—'}</span> : <SelectorServicio salon={s} servicios={servicios} puedeEditar={puedeEditar} servicio={servicio} onCambio={onCambio} />}
+                  {s.es_paquete || s.servicio_codigo === 'adicional' ? <span>{s.servicio ?? '—'}</span> : <SelectorServicio salon={s} servicios={servicios} puedeEditar={puedeEditar} servicio={servicio} onCambio={onCambio} />}
                   <span>
-                    {s.alumnos} student{s.alumnos === 1 ? '' : 's'} · {s.precio_hora == null ? 'no rate' : `${fmtSoles(s.precio_hora)} / h`}
+                    {s.servicio_codigo === 'adicional' ? '' : `${s.alumnos} student${s.alumnos === 1 ? '' : 's'} · `}{s.precio_hora == null ? 'no rate' : `${fmtSoles(s.precio_hora)} / h`}
                   </span>
                   {s.precio_ajustado && <Badge color="peach">Adjusted rate · standard {fmtSoles(s.precio_base)}</Badge>}
                   {puedeEditar && (
@@ -486,7 +493,7 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                         <tr key={f.sesion_id} className={paga ? '' : 'bg-slate-50 text-slate-400'}>
                           <td className="px-3 py-2">
                             {elegible && (
-                              <input type="checkbox" checked={paga} disabled={!puedeEditar} onChange={(e) => (e.target.checked ? alternar(f, false) : setExcluyendo(f))} aria-label={`Pay the class of ${formatFecha(f.fecha)}`} />
+                              <input type="checkbox" checked={paga} disabled={!puedeEditar || f.tipo === 'adicional'} onChange={(e) => (e.target.checked ? alternar(f, false) : setExcluyendo(f))} aria-label={`Pay the class of ${formatFecha(f.fecha)}`} />
                             )}
                           </td>
                           <td className="whitespace-nowrap px-2 py-2">
@@ -502,7 +509,7 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                                   {fmtMinutos(minutosPagados(f))}
                                 </span>
                                 <span className="text-xs text-slate-500">{fmtSoles(montoClase(f, grupoPrecio(f)))}</span>
-                                {puedeEditar && (
+                                {puedeEditar && f.tipo !== 'adicional' && (
                                   <button type="button" onClick={() => setMinutando(f)} className="rounded-md p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label="Change the paid time" title="Change the paid time">
                                     <Icon name="pencil" className="h-3.5 w-3.5" />
                                   </button>
@@ -513,13 +520,13 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                             )}
                           </td>
                           <td className="px-2 py-2 font-medium">{horaLima(f.entrada) || '—'}</td>
-                          <td className="px-2 py-2">{paga ? horaLima(f.salida) || (f.es_paquete ? '—' : <span className="text-xs text-peach-700">not marked</span>) : '—'}</td>
-                          <td className="px-2 py-2">{f.minutos_tarde > 0 ? <span className="text-peach-700">{f.minutos_tarde} min</span> : paga && !f.es_paquete ? <span className="text-emerald-700">On time</span> : '—'}</td>
-                          <td className="px-2 py-2">{paga ? <Badge color="brand">Paid{f.ajustada ? ' · corrected' : !f.entrada ? ' · by attendance' : ''}</Badge> : motivoNoPaga(f, hoy)}
+                          <td className="px-2 py-2">{paga ? horaLima(f.salida) || (f.es_paquete || f.tipo === 'adicional' ? '—' : <span className="text-xs text-peach-700">not marked</span>) : '—'}</td>
+                          <td className="px-2 py-2">{f.minutos_tarde > 0 ? <span className="text-peach-700">{f.minutos_tarde} min</span> : paga && !f.es_paquete && f.tipo !== 'adicional' ? <span className="text-emerald-700">On time</span> : '—'}</td>
+                          <td className="px-2 py-2">{paga ? <Badge color="brand">{f.tipo === 'adicional' ? 'Approved' : `Paid${f.ajustada ? ' · corrected' : !f.entrada ? ' · by attendance' : ''}`}</Badge> : motivoNoPaga(f, hoy)}
                             {f.excluida && <span className="ml-2 text-xs italic text-slate-500">{f.motivo_exclusion}</span>}</td>
                           {puedeEditar && (
                             <td className="px-2 py-2 text-right">
-                              {!f.es_paquete && f.estado !== 'cancelada' && (
+                              {!f.es_paquete && f.tipo !== 'adicional' && f.estado !== 'cancelada' && (
                                 <button type="button" onClick={() => setEditando(f)} className="rounded-md p-1.5 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label="Correct the mark" title="Correct the mark">
                                   <Icon name="pencil" className="h-4 w-4" />
                                 </button>
@@ -545,7 +552,8 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
 }
 
 // Horas de los docentes por periodo de pago (del 28 al 27). Se pagan las horas programadas de las clases en las que el docente marcó entrada.
-export default function HorasDocentes({ puedeEditar = false, servicio = servicioReal }) {
+export default function HorasDocentes({ puedeEditar = false, docentes: listaDocentes = [], servicio = servicioReal }) {
+  const [agregando, setAgregando] = useState(false)
   const [periodo, setPeriodo] = useState(() => periodoDe(hoyLima()))
   const [abierto, setAbierto] = useState(null) // docente_id con el detalle abierto
   const cargar = useCallback(() => servicio.resumenHoras(periodo.desde, periodo.hasta), [servicio, periodo])
@@ -560,6 +568,8 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
   const pagos = useCarga(cargarPagos, [])
   const pagoDe = (id) => pagos.datos.find((p) => p.docente_id === id) ?? null
   useEffect(() => setAbierto(null), [periodo])
+  const cargarAdicionales = useCallback(() => servicio.horasAdicionales(periodo.desde, periodo.hasta), [servicio, periodo])
+  const adicionales = useCarga(cargarAdicionales, [])
 
   const filas = salonFiltro ? resumen.datos.filter((f) => f.salon_id === salonFiltro) : resumen.datos
   const docentes = porDocente(filas)
@@ -581,6 +591,16 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
     <>
       <PageHeader title="Teacher hours" description="Entry and exit of each class, by payment period (from the 28th to the 27th)" />
       <EnlaceZoom puedeEditar={puedeEditar} servicio={servicio} />
+
+      {puedeEditar && (
+        <div className="mb-3 flex justify-end">
+          <Button type="button" onClick={() => setAgregando(true)}>
+            Add additional hours
+          </Button>
+        </div>
+      )}
+      {agregando && <AgregarAdicional docentes={listaDocentes} servicio={servicio} onClose={() => setAgregando(false)} onGuardado={() => Promise.all([adicionales.recargar(), resumen.recargar()])} />}
+      <RevisionAdicionales lista={adicionales} puedeEditar={puedeEditar} servicio={servicio} onCambio={() => Promise.all([adicionales.recargar(), resumen.recargar()])} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex items-center rounded-full border border-slate-200 bg-white">
@@ -699,6 +719,7 @@ export default function HorasDocentes({ puedeEditar = false, servicio = servicio
         <PagarPeriodo
           docente={pagando}
           periodo={periodo}
+          pendientes={adicionales.datos.filter((a) => a.estado === 'pendiente' && a.docente_id === pagando.docente_id && a.fecha <= periodo.hasta).length}
           pago={pagoDe(pagando.docente_id)}
           onClose={() => setPagando(null)}
           onConfirmar={async (pagar, nota) => {

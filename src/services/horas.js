@@ -22,3 +22,11 @@ export const marcarPeriodoPagado = (docenteId, desde, hasta, pagado, nota) => rp
 export const pagosPeriodo = (desde) => rpc('pagos_periodo', { p_desde: desde })
 // Administración: sacar una clase del pago (con motivo) o devolverla. origen: 'salon' | 'paquete'.
 export const excluirClasePago = (claseId, origen, excluir, motivo) => rpc('excluir_clase_pago', { p_clase: claseId, p_origen: origen, p_excluir: excluir, p_motivo: motivo || null })
+// Horas adicionales (fuera de clase): el docente registra, administración revisa. `propias` fuerza solo las del docente que entra.
+export const horasAdicionales = (desde, hasta, propias = false) => rpc('horas_adicionales_lista', { p_desde: desde, p_hasta: hasta, p_propias: propias })
+export const misHorasInfo = (desde) => rpc('mis_horas_info', { p_desde: desde })
+export const registrarHoraAdicional = ({ tipo, fecha, hora, minutos, descripcion }) => rpc('registrar_hora_adicional', { p_tipo: tipo, p_fecha: fecha, p_hora: hora, p_minutos: minutos, p_descripcion: descripcion })
+export const eliminarHoraAdicional = (id) => rpc('eliminar_hora_adicional', { p_id: id })
+export const revisarHoraAdicional = (id, decision, minutos, motivo) => rpc('revisar_hora_adicional', { p_id: id, p_decision: decision, p_minutos: minutos ?? null, p_motivo: motivo || null })
+export const tiposAdicionales = () => rpc('tipos_adicionales_lista')
+export const agregarHoraAdicionalAdmin = ({ docente, tipo, fecha, hora, minutos, descripcion }) => rpc('agregar_hora_adicional_admin', { p_docente: docente, p_tipo: tipo, p_fecha: fecha, p_hora: hora, p_minutos: minutos, p_descripcion: descripcion })

@@ -159,7 +159,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
           onCambio={data.recargar}
         />
       )}
-      {ve('horas') && <HorasDocentes puedeEditar={admin} />}
+      {ve('horas') && <HorasDocentes puedeEditar={admin} docentes={data.docentes} />}
       {ve('bonificaciones') && admin && <Bonificaciones docentes={data.docentes} />}
       {ve('frecuencias') && admin && <Frecuencias catalogo={data.catalogo} salones={data.salones} onCambio={data.recargarCatalogo} />}
       {ve('evaluaciones') && admin && <Evaluaciones niveles={data.niveles} onVerSalon={verSalon} />}
