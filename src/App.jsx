@@ -13,6 +13,7 @@ import Mensaje from './pages/Mensaje'
 // Cada pantalla se descarga solo cuando se abre: el primer arranque no carga el código de todas (ni el de la landing, si ya hay sesión).
 const PortalApp = lazy(() => import('./PortalApp'))
 const Agenda = lazy(() => import('./pages/Agenda'))
+const Anuncios = lazy(() => import('./pages/Anuncios'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Bonificaciones = lazy(() => import('./pages/Bonificaciones'))
 const Docentes = lazy(() => import('./pages/Docentes'))
@@ -107,6 +108,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
           onVerAlumno={verEstudiante}
         />
       )}
+      {ve('anuncios') && admin && <Anuncios />}
       {ve('salones') && (
         <Salones
           data={data}

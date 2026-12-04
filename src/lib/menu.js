@@ -4,6 +4,7 @@ export const navItems = [
   { id: 'dashboard', label: 'Dashboard', icon: 'home', grupo: 'Home' },
   { id: 'tickets', label: 'Task Board', icon: 'list', grupo: 'Home' },
   { id: 'agenda', label: 'Agenda', icon: 'calendar', grupo: 'Home' },
+  { id: 'anuncios', label: 'Announcements', icon: 'flag', soloAdmin: true, grupo: 'Home' },
 
   { id: 'salones', label: 'Group classrooms', icon: 'building', grupo: 'Classes' },
   { id: 'paquetes', label: 'Hour packages', icon: 'box', grupo: 'Classes' },
