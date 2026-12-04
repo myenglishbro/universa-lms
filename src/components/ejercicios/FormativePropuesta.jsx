@@ -238,7 +238,7 @@ export function PropuestaModulo({ evaluacionId, servicio, unidad = null, compact
         ¿Olvidaste asignar una actividad o la tomaste de forma oral? Usa «Override» en ese elemento y escribe la nota (0 a 100): prevalece sobre las actividades y, si lo vacías, vuelve el cálculo automático. Si falta algún elemento, la unidad queda en avance: no se publica y no cuenta como cero.
       </p>}
       {!compacto && datos.actividades.length === 0 && (
-        <p className="mb-4 rounded-xl bg-peach-50 px-3 py-2 text-sm text-peach-700">This module has no official activities from the bank yet. In “Exercises” choose “Count toward Formative” on an assigned exercise, or assign a new one as an official activity.</p>
+        <p className="mb-4 rounded-xl bg-peach-50 px-3 py-2 text-sm text-peach-700">This module has no official activities from the bank yet. In “Activities” choose “Count toward Formative” on an assigned exercise, or assign a new one as an official activity.</p>
       )}
       {grupos.map((g) => (
         <GrupoUnidad key={g.unidad} grupo={g} evaluacionId={evaluacionId} max={datos.max} servicio={servicio} onHecho={alGuardar} compacto={compacto} />

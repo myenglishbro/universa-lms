@@ -4,6 +4,7 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import ConfirmarPublicar from './ConfirmarPublicar'
 import { PropuestaModulo } from '../ejercicios/FormativePropuesta'
+import AyudaNota from './AyudaNota'
 import useCarga from '../../hooks/useCarga'
 import { NIVELES_RUBRICA, criteriosDeUnidad, esPorNiveles, fmtNota, nivelDePuntaje, notaRubrica, puntajeDeNivel, valoresDeDetalleRubrica } from '../../lib/evaluaciones'
 import { formatFecha } from '../../lib/salones'
@@ -545,6 +546,7 @@ function Captura({ datos, servicio, onCambio, inicial }) {
           <Pildoras etiqueta={conParticipacion ? 'Part' : 'Unit'} valor={u} onCambio={setUnidad} opciones={unidades.map((x) => ({ id: x, texto: x === PARTE_PARTICIPACION ? 'Participation per class' : x }))} />
         )}
       </div>
+      {!esParticipacion && <AyudaNota tipo={ev.tipo} />}
       {esParticipacion ? (
         <CapturaParticipacion key={ev.id} evaluacionId={ev.id} servicio={servicio} onCambio={onCambio} edits={borradores[`${ev.id}|p`] ?? {}} setEdits={setDe(`${ev.id}|p`)} />
       ) : ev.tipo === 'formative' ? (

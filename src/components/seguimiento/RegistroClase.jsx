@@ -124,7 +124,7 @@ function Formulario({ detalle, lecciones, participacion, sesionId, onGuardar, on
                     disabled={!editaPart(a)}
                     onClick={() => setMarcas((prev) => ({ ...prev, [a.alumno_id]: cicloMarca(prev[a.alumno_id]) }))}
                     aria-label={`Participation of ${a.nombre}: ${marcas[a.alumno_id] === true ? 'met' : marcas[a.alumno_id] === false ? 'did not meet' : 'pending'}`}
-                    title={filaPart(a.alumno_id)?.publicada ? 'Participation already published: correct it from Assessments' : estados[a.alumno_id] === 'justificado' ? 'Excused: this class does not count' : 'Participation in this class (tap to change)'}
+                    title={filaPart(a.alumno_id)?.publicada ? 'Participation already published: correct it from Grades' : estados[a.alumno_id] === 'justificado' ? 'Excused: this class does not count' : 'Participation in this class (tap to change)'}
                     className={`min-w-[5.5rem] rounded-md border px-2 py-1.5 text-xs font-medium disabled:opacity-40 ${marcas[a.alumno_id] === true ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : marcas[a.alumno_id] === false ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50'}`}
                   >
                     Particip. {marcas[a.alumno_id] === true ? '✓' : marcas[a.alumno_id] === false ? '✗' : '?'}
@@ -151,7 +151,7 @@ function Formulario({ detalle, lecciones, participacion, sesionId, onGuardar, on
       <section>
         <h3 className="mb-1 text-sm font-semibold text-slate-900">Recordings and materials for this class</h3>
         {lecciones.length === 0 ? (
-          <p className="text-xs text-slate-500">There are no resources published in the course yet. Publish them in “Course resources” and link them here.</p>
+          <p className="text-xs text-slate-500">There are no resources published in the course yet. Publish them in “Resources” and link them here.</p>
         ) : (
           <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
             {lecciones.map((l) => (

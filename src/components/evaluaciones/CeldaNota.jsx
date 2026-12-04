@@ -1,4 +1,5 @@
 import { useCallback, useContext, useRef, useState } from 'react'
+import AyudaNota from './AyudaNota'
 import Badge from '../ui/Badge'
 import CriteriosRubrica, { NivelMcerContext } from './CriteriosRubrica'
 import Button from '../ui/Button'
@@ -145,6 +146,8 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
 
   return (
     <div className="space-y-4">
+      {/* El Formative ya muestra su guía en la ventana que lo contiene. */}
+      {evaluacion.tipo !== 'formative' && <AyudaNota tipo={evaluacion.tipo} />}
       <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span className="rounded-full bg-brand-50 px-2.5 py-1 font-medium text-brand-700">Weight {fmtNota(evaluacion.peso)} pts</span>
         <span>The student only sees what is published.</span>

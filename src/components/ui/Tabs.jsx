@@ -1,8 +1,11 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import Icon from './Icon'
 
-// Pestañas accesibles (flechas ← → para moverse). `tabs`: [{ id, label, conteo? }]. El contenido lo pinta quien la usa.
-export default function Tabs({ tabs, activa, onCambiar, etiqueta = 'Secciones' }) {
+// Pestañas accesibles (flechas ← → para moverse). `tabs`: [{ id, label, icon?, conteo?, alerta? }]; `mas` (mismo formato) va en el menú «More».
+// El contenido lo pinta quien la usa.
+export default function Tabs({ tabs, mas = [], activa, onCambiar, etiqueta = 'Secciones' }) {
   const refs = useRef({})
+  const [abierto, setAbierto] = useState(false)
   const mover = (e, i) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!d) return
@@ -11,32 +14,62 @@ export default function Tabs({ tabs, activa, onCambiar, etiqueta = 'Secciones' }
     onCambiar(t.id)
     refs.current[t.id]?.focus()
   }
+  const enMas = mas.find((t) => t.id === activa)
+  const clase = (on) => `inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${on ? 'bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md shadow-brand-600/30' : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700'}`
   return (
-    <div role="tablist" aria-label={etiqueta} className="-mx-1 flex gap-1 overflow-x-auto border-b border-brand-100 px-1">
-      {tabs.map((t, i) => {
-        const on = t.id === activa
-        return (
-          <button
-            key={t.id}
-            ref={(el) => (refs.current[t.id] = el)}
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={on}
-            aria-controls={`panel-${t.id}`}
-            tabIndex={on ? 0 : -1}
-            onClick={() => onCambiar(t.id)}
-            onKeyDown={(e) => mover(e, i)}
-            className={`relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
-              on ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-brand-700'
-            }`}
-          >
-            {t.label}
-            {t.conteo != null && (
-              <span className={`rounded-full px-2 py-0.5 text-xs ${on ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500'}`}>{t.conteo}</span>
-            )}
+    <div className="flex items-center gap-1 vidrio relative z-20 rounded-xl p-1">
+      <div role="tablist" aria-label={etiqueta} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map((t, i) => {
+          const on = t.id === activa
+          return (
+            <button
+              key={t.id}
+              ref={(el) => (refs.current[t.id] = el)}
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={on}
+              aria-controls={`panel-${t.id}`}
+              tabIndex={on || (enMas && i === 0) ? 0 : -1}
+              onClick={() => onCambiar(t.id)}
+              onKeyDown={(e) => mover(e, i)}
+              className={clase(on)}
+            >
+              {t.icon && <Icon name={t.icon} className="h-4 w-4" />}
+              {t.label}
+              {t.conteo != null && (
+                <span className={`rounded-full px-1.5 text-xs tabular-nums ${t.alerta ? 'bg-peach-500 text-brand-900' : on ? 'bg-white/20' : 'bg-brand-50 text-slate-500'}`}>{t.conteo}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      {mas.length > 0 && (
+        <div className="relative ml-auto shrink-0" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAbierto(false)}>
+          <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={clase(!!enMas)}>
+            {enMas ? enMas.label : 'More'}
+            <Icon name="down" className="h-4 w-4" />
           </button>
-        )
-      })}
+          {abierto && (
+            <div className="absolute right-0 top-full z-20 mt-2 w-48 rounded-2xl border border-brand-100 bg-white p-1 shadow-lg">
+              {mas.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  id={`tab-${t.id}`}
+                  aria-current={t.id === activa ? 'page' : undefined}
+                  onClick={() => {
+                    onCambiar(t.id)
+                    setAbierto(false)
+                  }}
+                  className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${t.id === activa ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-600 hover:bg-slate-50'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

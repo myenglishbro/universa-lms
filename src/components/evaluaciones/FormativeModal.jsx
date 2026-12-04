@@ -4,6 +4,7 @@ import Modal from '../ui/Modal'
 import useCarga from '../../hooks/useCarga'
 import { ELEMENTOS, descriptorSpark, leerSpark, nota2 } from '../../lib/formativeBanco'
 import { formativeDeAlumno, guardarFormativeManual } from '../../services/ejercicios'
+import AyudaNota from './AyudaNota'
 import { fmtNota } from '../../lib/evaluaciones'
 import * as servicioReal from '../../services/evaluaciones'
 import { ContenidoParticipacion } from './ParticipacionModal'
@@ -236,6 +237,7 @@ export default function FormativeModal({ evaluacionId, alumnoId, titulo, celda, 
   return (
     <Modal title={nombre} subtitulo={resto.join(' · ')} onClose={onClose} wide="xl">
       <div className="space-y-5">
+        <AyudaNota tipo="formative" />
         <ResumenFormative celda={celda} />
         {conParticipacion && (
           <div className="flex gap-1 border-b border-slate-200" role="tablist" aria-label="Formative parts">

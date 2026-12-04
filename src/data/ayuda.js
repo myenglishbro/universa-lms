@@ -142,15 +142,15 @@ export const GUIAS_ESTUDIANTE = [
 
 export const TEMAS_DOCENTE = [
   { id: 'inicio', label: 'Getting started', icono: 'home' },
-  { id: 'clases', label: 'Classes & attendance', icono: 'calendar' },
+  { id: 'clases', label: 'Attendance', icono: 'calendar' },
   { id: 'notas', label: 'Grading', icono: 'chart' },
-  { id: 'ejercicios', label: 'Exercises', icono: 'pen' },
+  { id: 'ejercicios', label: 'Assign', icono: 'pen' },
 ]
 
 export const GUIAS_DOCENTE = [
   {
     id: 'salones',
-    ver: [{"t": "menu", "on": "My classrooms"}, {"t": "tabs", "items": ["Overview", "Students", "Calendar", "Classes & attendance", "Assessments", "Exercises", "Course resources", "Student view"], "on": "Overview"}],
+    ver: [{"t": "menu", "on": "My classrooms"}, {"t": "tabs", "items": ["Classes", "Grades", "Activities", "Resources", "Students"], "on": "Classes"}],
     tema: 'inicio',
     icono: 'building',
     titulo: 'Find your classrooms',
@@ -158,8 +158,7 @@ export const GUIAS_DOCENTE = [
     pasos: [
       'Open **My classrooms** in the left menu.',
       'Click a classroom to enter it.',
-      'Use the tabs: **Overview**, **Students**, **Calendar**, **Classes & attendance**, **Assessments**, **Exercises** and **Course resources**.',
-      'Use **Student view** to see exactly what your students see.',
+      'Use the tabs: **Classes**, **Grades**, **Activities**, **Resources** and **Students**.',
     ],
   },
   {
@@ -177,7 +176,7 @@ export const GUIAS_DOCENTE = [
   },
   {
     id: 'calendario',
-    ver: [{"t": "tabs", "items": ["Overview", "Students", "Calendar", "Classes & attendance", "Assessments", "Exercises", "Course resources", "Student view"], "on": "Calendar"}],
+    ver: [{"t": "tabs", "items": ["Classes", "Grades", "Activities", "Resources", "Students"], "on": "Classes"}],
     tema: 'clases',
     icono: 'calendar',
     titulo: 'Check the calendar of a classroom',
@@ -185,18 +184,18 @@ export const GUIAS_DOCENTE = [
     pasos: [
       'Inside the classroom, open the **Calendar** tab.',
       'You will see every session in order. Make-up classes and extra classes are labeled.',
-      'Pending classes still to be recorded are shown in **Classes & attendance**.',
+      'Pending classes still to be recorded are shown in **Classes**.',
     ],
   },
   {
     id: 'asistencia',
-    ver: [{"t": "tabs", "items": ["Overview", "Students", "Calendar", "Classes & attendance", "Assessments", "Exercises", "Course resources", "Student view"], "on": "Classes & attendance"}, {"t": "asistencia", "marcable": true, "filas": [["Student A", "Present"], ["Student B", "Late"], ["Student C", "Absent"]]}],
+    ver: [{"t": "tabs", "items": ["Classes", "Grades", "Activities", "Resources", "Students"], "on": "Classes"}, {"t": "asistencia", "marcable": true, "filas": [["Student A", "Present"], ["Student B", "Late"], ["Student C", "Absent"]]}],
     tema: 'clases',
     icono: 'check',
     titulo: 'Take attendance',
     resumen: 'Record every class as it happens.',
     pasos: [
-      'Inside the classroom, open **Classes & attendance**.',
+      'Inside the classroom, open **Classes**.',
       'Choose the class and mark each student as present, late or absent.',
       'Save the class. The number on the tab tells you how many classes are still pending.',
       'Remember: **two late arrivals count as one absence**, and **25% absences of the total classes means the student repeats the course**.',
@@ -205,7 +204,7 @@ export const GUIAS_DOCENTE = [
   },
   {
     id: 'extra',
-    ver: [{"t": "tabs", "items": ["Overview", "Students", "Calendar", "Classes & attendance", "Assessments", "Exercises", "Course resources", "Student view"], "on": "Calendar"}, {"t": "boton", "texto": "+ Add extra class"}, {"t": "etiqueta", "texto": "Extra · Boost week", "tono": "peach"}],
+    ver: [{"t": "tabs", "items": ["Classes", "Grades", "Activities", "Resources", "Students"], "on": "Classes"}, {"t": "boton", "texto": "+ Add extra class"}, {"t": "etiqueta", "texto": "Extra · Boost week", "tono": "peach"}],
     tema: 'clases',
     icono: 'plus',
     titulo: 'Add an extra class',
@@ -220,13 +219,13 @@ export const GUIAS_DOCENTE = [
   },
   {
     id: 'matriz',
-    ver: [{"t": "tabs", "items": ["Overview", "Students", "Calendar", "Classes & attendance", "Assessments", "Exercises", "Course resources", "Student view"], "on": "Assessments"}, {"t": "etiqueta", "texto": "▼ Below 70", "tono": "rose"}],
+    ver: [{"t": "tabs", "items": ["Classes", "Grades", "Activities", "Resources", "Students"], "on": "Grades"}, {"t": "etiqueta", "texto": "▼ Below 70", "tono": "rose"}],
     tema: 'notas',
     icono: 'chart',
     titulo: 'Enter grades in the matrix',
     resumen: 'Grades are saved as a draft until you publish them.',
     pasos: [
-      'Inside the classroom, open **Assessments**.',
+      'Inside the classroom, open **Grades**.',
       'Enter the grades of each component in the matrix.',
       'Review the totals. **Final level result** shows a **▼ Below 70** mark when it is under 70.',
       'When everything is correct, **publish** the grades. Students only see published grades.',
@@ -240,7 +239,7 @@ export const GUIAS_DOCENTE = [
     titulo: 'Review a Writing Assessment',
     resumen: 'Each task is graded by hand with the rubric.',
     pasos: [
-      'Open the classroom and go to **Exercises**. Open the Writing Assessment.',
+      'Open the classroom and go to **Activities**. Open the Writing Assessment.',
       'Review **Task 1** and **Task 2** one by one, with the rubric.',
       'You can also see if the student left the page during the exam.',
       'The grade is saved as a **draft** in the Writing component of the matrix. Publish it when you are ready.',
@@ -248,13 +247,13 @@ export const GUIAS_DOCENTE = [
   },
   {
     id: 'asignar',
-    ver: [{"t": "tabs", "items": ["Overview", "Students", "Calendar", "Classes & attendance", "Assessments", "Exercises", "Course resources", "Student view"], "on": "Exercises"}],
+    ver: [{"t": "tabs", "items": ["Classes", "Grades", "Activities", "Resources", "Students"], "on": "Activities"}],
     tema: 'ejercicios',
     icono: 'check',
     titulo: 'Assign an exercise to a classroom',
     resumen: 'Choose who receives it and until when.',
     pasos: [
-      'Inside the classroom, open **Exercises**.',
+      'Inside the classroom, open **Activities**.',
       'Choose an exercise from the bank and assign it to the classroom.',
       'Set the deadline if it needs one. For a Writing Assessment, set the time limit too.',
       'Students will see it in their **Exercises** tab.',

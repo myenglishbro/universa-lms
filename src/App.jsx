@@ -14,6 +14,7 @@ import Mensaje from './pages/Mensaje'
 const PortalApp = lazy(() => import('./PortalApp'))
 const Agenda = lazy(() => import('./pages/Agenda'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Bonificaciones = lazy(() => import('./pages/Bonificaciones'))
 const Docentes = lazy(() => import('./pages/Docentes'))
 const Estudiantes = lazy(() => import('./pages/Estudiantes'))
 const Ejercicios = lazy(() => import('./pages/Ejercicios'))
@@ -159,6 +160,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
         />
       )}
       {ve('horas') && <HorasDocentes puedeEditar={admin} />}
+      {ve('bonificaciones') && admin && <Bonificaciones docentes={data.docentes} />}
       {ve('frecuencias') && admin && <Frecuencias catalogo={data.catalogo} salones={data.salones} onCambio={data.recargarCatalogo} />}
       {ve('evaluaciones') && admin && <Evaluaciones niveles={data.niveles} onVerSalon={verSalon} />}
       {ve('ejercicios') && admin && <Ejercicios />}

@@ -9,6 +9,7 @@ import BancoEjercicios from './BancoEjercicios'
 import RevisionEjercicio from './RevisionEjercicio'
 import RevisionWritingAssessment from './RevisionWritingAssessment'
 import FormativePropuesta from './FormativePropuesta'
+import AsistenteAsignar from './AsistenteAsignar'
 import useCarga from '../../hooks/useCarga'
 import { TONOS, clasificacionTexto, esExamen, esManual, fmtPuntaje, tipoDe } from '../../lib/ejercicios'
 import { HABILIDADES, etiquetaFormative, habilidadSugerida, rubricaPorDefecto, rubricasDelTipo } from '../../lib/formativeBanco'
@@ -97,6 +98,7 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
   const cargar = useCallback(() => servicio.ejerciciosDelSalon(salonId), [servicio, salonId])
   const { datos: lista, cargando, error, recargar } = useCarga(cargar, [])
   const [eligiendo, setEligiendo] = useState(false)
+  const [verBanco, setVerBanco] = useState(false) // «ver todo el banco» desde el asistente
   const [elegido, setElegido] = useState(null)
   const [limite, setLimite] = useState('')
   const [conFecha, setConFecha] = useState(false)
@@ -119,6 +121,7 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
 
   const cerrar = () => {
     setEligiendo(false)
+    setVerBanco(false)
     setElegido(null)
     setLimite('')
     setConFecha(false)
@@ -139,12 +142,11 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
     setFalla('')
     if (nuevo !== 'formative') return
     if (!habilidad && ejercicio) setHabilidad(habilidadSugerida(ejercicio.tipo))
-    if (opciones) return
     try {
-      const o = await servicio.opcionesFormative(salonId)
+      const o = opciones ?? (await servicio.opcionesFormative(salonId))
       setOpciones(o)
       // Lo que se puede deducir se rellena solo: un único módulo, la unidad del ejercicio y la única rúbrica disponible.
-      if (o.destinos.length === 1) {
+      if (o.destinos.length === 1 && !evaluacionId) {
         setEvaluacionId(o.destinos[0].evaluacion_id)
         setUnidad(unidadSugerida(o.destinos[0].unidades, ejercicio?.unidad))
       }
@@ -174,6 +176,35 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
       return
     }
     elegirModo('formative', e)
+  }
+  // Desde el asistente ya se sabe qué, módulo y unidad: quedan rellenos.
+  const elegirDelAsistente = async (e, destinoElegido) => {
+    const { que, evaluacionId: evalId, modulo, unidad: u, opciones: o } = destinoElegido
+    setElegido(e)
+    setFalla('')
+    if (que === 'assessment') {
+      setModo('examen')
+      setMinutos(String(e.datos.minutos ?? 60))
+      try {
+        const lista = await servicio.writingOpciones(salonId)
+        setOpcionesExamen(lista)
+        const libre = lista.find((x) => x.modulo === modulo && !x.asignado)
+        setEvaluacionId(libre?.evaluacion_id ?? '')
+      } catch (err) {
+        setFalla(err.message)
+      }
+      return
+    }
+    setModo(que)
+    if (que !== 'formative') return
+    setOpciones(o)
+    setEvaluacionId(evalId)
+    setUnidad(u)
+    setHabilidad(habilidadSugerida(e.tipo))
+    if (esManual(e.tipo)) {
+      const elegibles = rubricasDelTipo(o.rubricas, e.tipo)
+      setRubricaId(rubricaPorDefecto(o.rubricas, e.tipo) || (elegibles.length === 1 ? elegibles[0].id : ''))
+    }
   }
   const contarParaFormative = (a) => {
     setVinculando(a)
@@ -378,7 +409,9 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
         </div>
       )}
 
-      {eligiendo && !elegido && (
+      {eligiendo && !elegido && !verBanco && <AsistenteAsignar salonId={salonId} servicio={servicio} onElegir={elegirDelAsistente} onVerTodo={() => setVerBanco(true)} onClose={cerrar} />}
+
+      {eligiendo && !elegido && verBanco && (
         <Modal title="Choose an exercise" subtitulo="Tap one to assign it to this classroom" onClose={cerrar} wide="xl">
           <BancoEjercicios esAdmin={esAdmin} userId={userId} servicio={servicio} onElegir={elegirEjercicio} />
         </Modal>
@@ -391,6 +424,10 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
               e={elegido}
               onCambiar={() => {
                 setElegido(null)
+                setOpciones(null)
+                setUnidad('')
+                setHabilidad('')
+                setRubricaId('')
                 setOpcionesExamen(null)
                 setEvaluacionId('')
                 setFalla('')

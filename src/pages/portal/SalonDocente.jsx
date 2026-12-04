@@ -5,7 +5,7 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Icon from '../../components/ui/Icon'
 import Tabs from '../../components/ui/Tabs'
-import { Anillo } from '../../components/ui/Anillo'
+import { Cabecera, Indicador } from '../../components/salones/Cabecera'
 import EvaluacionesPanel from '../../components/evaluaciones/EvaluacionesPanel'
 import EjerciciosSalon from '../../components/ejercicios/EjerciciosSalon'
 import EstudiantesSalon from '../../components/seguimiento/EstudiantesSalon'
@@ -13,32 +13,19 @@ import SeguimientoSalon from '../../components/seguimiento/SeguimientoSalon'
 import useCarga from '../../hooks/useCarga'
 import { porcentajeAvance } from '../../lib/asistencia'
 import { minutosTexto } from '../../lib/paquetes'
-import { horariosTexto, portadaDe } from '../../lib/recursos'
+import { horariosTexto } from '../../lib/recursos'
 import { formatFecha } from '../../lib/salones'
 import * as asistenciaReal from '../../services/asistencia'
 import * as evaluacionesReal from '../../services/evaluaciones'
+import * as ejerciciosReal from '../../services/ejercicios'
+import Libro from '../../components/salones/Libro'
+import { libroDe } from '../../lib/libroSalon'
 import * as servicioReal from '../../services/portal'
-
-// Indicador de la franja inferior de la cabecera; con `onClick` es un acceso directo.
-function Dato({ icono, valor, etiqueta, alerta = false, onClick }) {
-  const Raiz = onClick ? 'button' : 'div'
-  return (
-    <Raiz type={onClick ? 'button' : undefined} onClick={onClick} className={`flex items-center gap-3 px-4 py-3 text-left ${onClick ? 'transition hover:bg-white/10' : ''}`}>
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${alerta ? 'bg-peach-200 text-peach-800' : 'bg-white/20 text-white'}`}>
-        <Icon name={icono} className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate text-lg font-bold">{valor}</span>
-        <span className="block truncate text-xs text-white/80">{etiqueta}</span>
-      </span>
-    </Raiz>
-  )
-}
 
 const hora = (h) => (h ?? '').slice(0, 5)
 
-// Salón del docente: cabecera con indicadores, aviso de lo que toca hacer y pestañas (clases, evaluaciones, ejercicios, recursos, estudiantes).
-export default function SalonDocente({ salon, onVolver, servicio = servicioReal, asistencia = asistenciaReal, evaluaciones = evaluacionesReal }) {
+// Salón del docente: cabecera corta, aviso de lo que toca hacer y pestañas (clases, evaluaciones, ejercicios, recursos, estudiantes).
+export default function SalonDocente({ salon, onVolver, servicio = servicioReal, asistencia = asistenciaReal, evaluaciones = evaluacionesReal, ejercicios = ejerciciosReal }) {
   const [pestana, setPestana] = useState('clases')
   const [hoy] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' }))
   const cargarEstudiantes = useCallback(() => servicio.estudiantesDelSalon(salon.salon_id), [servicio, salon.salon_id])
@@ -47,6 +34,9 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
   const cargarProgreso = useCallback(() => asistencia.progresoDelSalon(salon.salon_id).catch(() => null), [asistencia, salon.salon_id])
   const cargarClases = useCallback(() => asistencia.clasesDelSalon(salon.salon_id).catch(() => null), [asistencia, salon.salon_id])
   const progreso = useCarga(cargarProgreso, null)
+  const cargarOpciones = useCallback(() => ejercicios.opcionesFormative(salon.salon_id).catch(() => null), [ejercicios, salon.salon_id])
+  const opciones = useCarga(cargarOpciones, null)
+  const libro = libroDe(opciones.datos?.destinos, opciones.datos?.nivel_orden)
   const clases = useCarga(cargarClases, null)
 
   const p = progreso.datos
@@ -61,12 +51,13 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
   }
   const actualizar = () => Promise.all([progreso.recargar(), clases.recargar()])
 
+  // Mismos nombres que ve administración.
   const tabs = [
-    { id: 'clases', label: 'Classes and attendance', conteo: porRegistrar || null },
-    { id: 'evaluaciones', label: 'Assessments' },
-    { id: 'ejercicios', label: 'Exercises' },
-    { id: 'recursos', label: 'Course resources' },
-    { id: 'estudiantes', label: 'Students', conteo: salon.estudiantes },
+    { id: 'clases', label: 'Classes', icon: 'calendar', conteo: porRegistrar || null, alerta: true },
+    { id: 'evaluaciones', label: 'Grades', icon: 'chart' },
+    { id: 'ejercicios', label: 'Activities', icon: 'pen' },
+    { id: 'recursos', label: 'Resources', icon: 'book' },
+    { id: 'estudiantes', label: 'Students', icon: 'users', conteo: salon.estudiantes },
   ]
 
   return (
@@ -75,32 +66,15 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
         <Icon name="back" className="h-4 w-4" /> My classrooms
       </button>
 
-      <div className={`relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br text-white shadow-md ${portadaDe(salon.nombre)}`}>
-        <span className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" />
-        <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4 p-6 pb-5 sm:p-7 sm:pb-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-white/80">{salon.nivel || 'No level assigned'}</p>
-            <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">{salon.nombre}</h1>
-            <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-white/90">
-              <Icon name="clock" className="h-4 w-4" /> {horariosTexto(salon.horarios)}
-            </p>
-          </div>
-          {pct != null && (
-            <div className="flex items-center gap-3 rounded-2xl bg-white/95 p-3 pr-5 text-slate-900 shadow-lg">
-              <Anillo valor={pct} size={64} grosor={7} etiqueta="Classroom progress" />
-              <div>
-                <p className="text-xs text-slate-500">Classroom progress</p>
-                <p className="text-sm font-semibold text-brand-800">{horas ? `${minutosTexto(horas.consumidas)} of ${minutosTexto(horas.contratadas)} used` : `${p.realizadas} of ${p.total} classes`}</p>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="relative grid grid-cols-2 divide-x divide-white/15 border-t border-white/20 bg-black/10 backdrop-blur-sm sm:grid-cols-4">
-          <Dato icono="users" valor={`${salon.estudiantes}/${salon.capacidad}`} etiqueta="Students" onClick={() => irA('estudiantes')} />
-          <Dato icono="check" valor={p ? p.realizadas : '—'} etiqueta="Classes held" onClick={() => irA('clases')} />
-          <Dato icono="alert" valor={p ? porRegistrar : '—'} etiqueta="To record" alerta={porRegistrar > 0} onClick={() => irA('clases')} />
-          <Dato icono="calendar" valor={cuando} etiqueta="Next class" onClick={() => irA('clases')} />
-        </div>
+      <Cabecera titulo={salon.nombre} subtitulo={`${salon.nivel || 'No level'} · ${horariosTexto(salon.horarios)}`} />
+
+      <Libro libro={libro} className="vidrio mb-3 rounded-2xl px-5 py-3" />
+
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Indicador icono="calendar" titulo="Next class" valor={<span className="text-lg">{cuando}</span>} onClick={() => irA('clases')} />
+        <Indicador icono={porRegistrar > 0 ? 'alert' : 'check'} tono={porRegistrar > 0 ? 'peach' : 'verde'} titulo="To record" valor={p ? porRegistrar : '—'} detalle={porRegistrar > 0 ? 'Tap to record attendance' : 'All up to date'} onClick={() => irA('clases')} />
+        <Indicador icono="clock" titulo="Progress" valor={<span className="text-lg">{!p ? '—' : horas ? `${minutosTexto(horas.consumidas)} of ${minutosTexto(horas.contratadas)}` : `${p.realizadas} of ${p.total} classes`}</span>} pct={pct} />
+        <Indicador icono="users" titulo="Students" valor={`${salon.estudiantes} of ${salon.capacidad}`} onClick={() => irA('estudiantes')} />
       </div>
 
       <div className="mb-4 empty:hidden">

@@ -2,31 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { puedeVer } from '../../lib/permisos'
 import Icon from '../ui/Icon'
-
-// Menú del panel de gestión, agrupado por tema. `grupo` es el título de la sección (sin `grupo` = suelto, arriba, sin título).
-// El orden de la lista es el orden en pantalla; un grupo sin opciones visibles para el rol no se muestra.
-const navItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'home' },
-  { id: 'tickets', label: 'Task Board', icon: 'list' },
-  { id: 'agenda', label: 'Agenda', icon: 'calendar' },
-
-  { id: 'salones', label: 'Group classrooms', icon: 'building', grupo: 'Academic' },
-  { id: 'paquetes', label: 'Hour packages', icon: 'box', grupo: 'Academic' },
-  { id: 'evaluaciones', label: 'Assessments', icon: 'doc', soloAdmin: true, grupo: 'Academic' },
-  { id: 'ejercicios', label: 'Exercise bank', icon: 'pen', soloAdmin: true, grupo: 'Academic' },
-  { id: 'zonas', label: 'Teacher & Student Zone', icon: 'book', soloAdmin: true, grupo: 'Academic' },
-  { id: 'archivo', label: 'Cycle archive', icon: 'copy', soloAdmin: true, grupo: 'Academic' },
-
-  { id: 'estudiantes', label: 'Students', icon: 'users', grupo: 'People' },
-  { id: 'docentes', label: 'Teachers', icon: 'teacher', grupo: 'People' },
-  { id: 'horas', label: 'Teacher hours', icon: 'clock', grupo: 'People' },
-  { id: 'encuestas', label: 'Class feedback', icon: 'chart', soloAdmin: true, grupo: 'People' },
-  { id: 'registros', label: 'Registered teachers', icon: 'userplus', soloAdmin: true, grupo: 'People' },
-
-  { id: 'frecuencias', label: 'Frequencies', icon: 'clock', soloAdmin: true, grupo: 'Settings' },
-  { id: 'feriados', label: 'Holidays', icon: 'flag', grupo: 'Settings' },
-  { id: 'usuarios', label: 'Staff users', icon: 'key', soloAdmin: true, grupo: 'Settings' },
-]
+import { agrupar, navItems } from '../../lib/menu'
 
 // Secciones plegadas por la persona (se recuerdan en este navegador). La sección de la pantalla actual nunca se oculta.
 const CERRADOS_KEY = 'universa:menu-secciones-cerradas'
@@ -39,24 +15,13 @@ const leerCerrados = () => {
   }
 }
 
-// Agrupa las opciones visibles conservando el orden: [{ nombre: undefined | 'Académico', items: [...] }].
-function agrupar(visibles) {
-  const grupos = []
-  for (const item of visibles) {
-    const ultimo = grupos[grupos.length - 1]
-    if (ultimo && ultimo.nombre === item.grupo) ultimo.items.push(item)
-    else grupos.push({ nombre: item.grupo, items: [item] })
-  }
-  return grupos
-}
-
 const rolLabel = { admin: 'Administrator', comercial: 'Sales', rrhh: 'Human Resources', docente: 'Teacher', estudiante: 'Student', postulante: 'Teacher (registration under review)' }
 const vistaLabel = { gestion: 'Administration', docente: 'Teacher portal', estudiante: 'Student portal' }
 
 // Clic normal = navegación interna; con Ctrl/⌘/clic central el enlace se abre en otra pestaña como cualquier URL.
 const clicNormal = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 
-export default function Sidebar({ base, current, onNavigate, open, onClose, usuario, onSignOut, items = navItems, badges = {}, vistas = [], vista, onCambiarVista, colapsado = false, onAlternarColapso }) {
+export default function Sidebar({ base, current, onNavigate, open, onClose, usuario, onSignOut, soloMovil = false, items = navItems, badges = {}, vistas = [], vista, onCambiarVista, colapsado = false, onAlternarColapso }) {
   // Colapsado solo aplica en pantallas grandes (lg): en móvil el menú siempre se abre completo como cajón.
   const ocultar = colapsado ? 'lg:hidden' : ''
   const centrar = colapsado ? 'lg:justify-center lg:px-0' : ''
@@ -107,7 +72,7 @@ export default function Sidebar({ base, current, onNavigate, open, onClose, usua
       {open && <div className="fixed inset-0 z-30 bg-brand-900/50 lg:hidden" onClick={onClose} />}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex h-dvh print:hidden w-64 flex-col bg-brand-600 text-brand-100 transition-[transform,width] duration-200 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh print:hidden w-64 flex-col bg-gradient-to-b from-brand-700 to-brand-600 text-brand-100 transition-[transform,width] duration-200 ${soloMovil ? 'lg:hidden' : 'lg:translate-x-0'} ${
           colapsado ? 'lg:w-[4.5rem]' : ''
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
