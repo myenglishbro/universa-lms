@@ -1,5 +1,6 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import AgregarAdicional from '../components/docentes/AgregarAdicional'
+import ReasignarClases from '../components/docentes/ReasignarClases'
 import RevisionAdicionales from '../components/docentes/RevisionAdicionales'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
@@ -13,12 +14,46 @@ import { aInputLima, deInputLima, etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima
 import { formatFecha } from '../lib/salones'
 import * as servicioReal from '../services/horas'
 
-function Dato({ titulo, valor, detalle, destacado = false }) {
+function Dato({ titulo, valor, detalle, alerta = false }) {
   return (
-    <Card className={`p-4 ${destacado ? 'ring-2 ring-brand-500/30' : ''}`}>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{titulo}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900">{valor}</p>
+    <Card className="p-4">
+      <p className="text-xs font-medium text-slate-500">{titulo}</p>
+      <p className={`mt-1 text-xl font-bold tabular-nums ${alerta ? 'text-peach-700' : 'text-slate-900'}`}>{valor}</p>
       {detalle && <p className="mt-0.5 text-xs text-slate-500">{detalle}</p>}
+    </Card>
+  )
+}
+
+const iniciales = (nombre) => nombre.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('')
+
+// Una fila por docente: quién es, qué hay que revisar y cuánto se le paga. Al abrirla se ve el detalle.
+function FilaDocente({ d, abierto, pagado, onAlternar, children }) {
+  const grupos = d.salones.length
+  return (
+    <Card className={`overflow-hidden transition ${abierto ? 'ring-2 ring-brand-500/30' : 'hover:border-brand-200'}`}>
+      <button type="button" onClick={onAlternar} aria-expanded={abierto} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{iniciales(d.docente)}</span>
+        <span className="min-w-40 flex-1">
+          <span className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+            {d.docente}
+            {pagado && <Badge color="brand">Paid</Badge>}
+          </span>
+          <span className="mt-0.5 block text-xs text-slate-500">
+            {d.dictadas} of {d.programadas} classes held · {grupos} group{grupos === 1 ? '' : 's'}
+          </span>
+        </span>
+        <span className="flex flex-wrap gap-1.5">
+          {d.sin_marca > 0 && <Badge color="peach">{d.sin_marca} without entry</Badge>}
+          {d.minutos_tarde > 0 && <Badge color="slate">{d.minutos_tarde} min late</Badge>}
+        </span>
+        <span className="w-32 text-right">
+          <span className="block text-sm font-semibold tabular-nums text-slate-700">{fmtMinutos(d.minutos_pagables)}</span>
+          <span className="block text-xs text-slate-500">of {fmtMinutos(d.minutos_programados)}</span>
+        </span>
+        <span className="w-28 text-right text-lg font-bold tabular-nums text-brand-700">{fmtSoles(d.monto)}</span>
+        <Icon name="down" className={`h-4 w-4 text-slate-400 transition-transform ${abierto ? 'rotate-180' : ''}`} />
+      </button>
+      {abierto && <div className="border-t border-slate-100">{children}</div>}
     </Card>
   )
 }
@@ -49,11 +84,12 @@ function EnlaceZoom({ puedeEditar, servicio }) {
     }
   }
   return (
-    <Card className="mb-5 p-4">
-      <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+    <details className="mt-6 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm">
+      <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900">
         <Icon name="play" className="h-4 w-4 text-brand-600" /> Zoom link for classes
-      </p>
-      <p className="mb-3 text-xs text-slate-500">The same link opens when a teacher taps “Join class and mark entry”.</p>
+        {!zoom.cargando && !zoom.error && !actual && <Badge color="peach">Not set</Badge>}
+      </summary>
+      <p className="my-3 text-xs text-slate-500">The same link opens when a teacher taps “Join class and mark entry”.</p>
       {zoom.error ? (
         <p className="text-sm text-red-600">Could not load the link: {zoom.error}</p>
       ) : (
@@ -69,7 +105,7 @@ function EnlaceZoom({ puedeEditar, servicio }) {
       {falla && <p className="mt-2 text-sm text-rose-700">{falla}</p>}
       {listo && <p className="mt-2 text-sm text-emerald-700">Link saved.</p>}
       {!zoom.cargando && !zoom.error && !actual && <p className="mt-2 text-xs text-peach-700">No link yet: teachers can mark entry, but no Zoom will open.</p>}
-    </Card>
+    </details>
   )
 }
 
@@ -385,7 +421,8 @@ function motivoNoPaga(f, hoy) {
 }
 
 // Clase por clase de un docente en el periodo, agrupadas por salón o paquete. Solo se listan las que se pagan, salvo que se pida ver las demás.
-function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloqueado = false, servicio, servicios, mostrarNoPagadas, onCambio }) {
+function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloqueado = false, servicio, servicios, mostrarNoPagadas, onCambio, listaDocentes = [] }) {
+  const [reasignando, setReasignando] = useState(null)
   const puedeEditar = puedeEditarBase && !bloqueado
   const cargar = useCallback(() => servicio.detalleHoras(periodo.desde, periodo.hasta, docente.docente_id), [servicio, periodo, docente.docente_id])
   const detalle = useCarga(cargar, [])
@@ -455,6 +492,11 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                     {s.servicio_codigo === 'adicional' ? '' : `${s.alumnos} student${s.alumnos === 1 ? '' : 's'} · `}{s.precio_hora == null ? 'no rate' : `${fmtSoles(s.precio_hora)} / h`}
                   </span>
                   {s.precio_ajustado && <Badge color="peach">Adjusted rate · standard {fmtSoles(s.precio_base)}</Badge>}
+                  {puedeEditar && !s.es_paquete && s.servicio_codigo !== 'adicional' && (
+                    <button type="button" onClick={() => setReasignando(s)} className="font-semibold text-brand-700 hover:underline">
+                      Change who taught
+                    </button>
+                  )}
                   {puedeEditar && (
                     <button type="button" onClick={() => setTarifando(s)} className="rounded-md p-1 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label={`Change the rate of ${s.salon}`} title="Change the rate per hour">
                       <Icon name="pencil" className="h-3.5 w-3.5" />
@@ -463,7 +505,8 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                 </div>
               </div>
               <p className="text-right text-xs text-slate-500">
-                <span className="font-semibold text-brand-700">{pagadas.length} paid · {fmtMinutos(s.minutos_pagables)}</span> · {fmtSoles(s.monto)}
+                <span className="block text-base font-bold tabular-nums text-brand-700">{fmtSoles(s.monto)}</span>
+                {pagadas.length} counted · {fmtMinutos(s.minutos_pagables)}
                 {noPagadas.length > 0 && <span className="block">{noPagadas.length} not counted{s.excluidas > 0 ? ` (${s.excluidas} excluded)` : ''}</span>}
               </p>
             </header>
@@ -478,9 +521,7 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                       <th className="px-2 py-2">Date</th>
                       <th className="px-2 py-2">Scheduled</th>
                       <th className="px-2 py-2">To pay</th>
-                      <th className="px-2 py-2">Entry</th>
-                      <th className="px-2 py-2">Exit</th>
-                      <th className="px-2 py-2">Late</th>
+                      <th className="px-2 py-2">Entry → exit</th>
                       <th className="px-2 py-2">Status</th>
                       {puedeEditar && <th className="px-2 py-2" />}
                     </tr>
@@ -519,10 +560,17 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
                               '—'
                             )}
                           </td>
-                          <td className="px-2 py-2 font-medium">{horaLima(f.entrada) || '—'}</td>
-                          <td className="px-2 py-2">{paga ? horaLima(f.salida) || (f.es_paquete || f.tipo === 'adicional' ? '—' : <span className="text-xs text-peach-700">not marked</span>) : '—'}</td>
-                          <td className="px-2 py-2">{f.minutos_tarde > 0 ? <span className="text-peach-700">{f.minutos_tarde} min</span> : paga && !f.es_paquete && f.tipo !== 'adicional' ? <span className="text-emerald-700">On time</span> : '—'}</td>
-                          <td className="px-2 py-2">{paga ? <Badge color="brand">{f.tipo === 'adicional' ? 'Approved' : `Paid${f.ajustada ? ' · corrected' : !f.entrada ? ' · by attendance' : ''}`}</Badge> : motivoNoPaga(f, hoy)}
+                          <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                            {f.entrada ? (
+                              <>
+                                {horaLima(f.entrada)} → {horaLima(f.salida) || <span className="text-xs text-peach-700">no exit</span>}
+                                {f.minutos_tarde > 0 && <span className="ml-2 text-xs font-medium text-peach-700">{f.minutos_tarde} min late</span>}
+                              </>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-2 py-2">{paga ? <Badge color="brand">{f.tipo === 'adicional' ? 'Approved' : `${bloqueado ? 'Paid' : 'Counted'}${f.ajustada ? ' · corrected' : !f.entrada ? ' · by attendance' : ''}`}</Badge> : motivoNoPaga(f, hoy)}
                             {f.excluida && <span className="ml-2 text-xs italic text-slate-500">{f.motivo_exclusion}</span>}</td>
                           {puedeEditar && (
                             <td className="px-2 py-2 text-right">
@@ -543,6 +591,17 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
           </section>
         )
       })}
+      {reasignando && (
+        <ReasignarClases
+          salon={reasignando}
+          docentes={listaDocentes}
+          onClose={() => {
+            setReasignando(null)
+            actualizar()
+          }}
+          onGuardar={(docenteId, hasta) => servicio.asignarDocenteClases(reasignando.salon_id, docenteId, hasta)}
+        />
+      )}
       {editando && <AjustarMarca fila={editando} servicio={servicio} onClose={() => setEditando(null)} onGuardado={actualizar} />}
       {minutando && <MinutosClase fila={minutando} onClose={() => setMinutando(null)} onGuardar={(m, motivo) => guardarMinutos(minutando, m, motivo)} />}
       {tarifando && <TarifaGrupo grupo={tarifando} onClose={() => setTarifando(null)} onGuardar={(precio, motivo) => guardarTarifa(tarifando, precio, motivo)} />}
@@ -571,7 +630,9 @@ export default function HorasDocentes({ puedeEditar = false, docentes: listaDoce
   const cargarAdicionales = useCallback(() => servicio.horasAdicionales(periodo.desde, periodo.hasta), [servicio, periodo])
   const adicionales = useCarga(cargarAdicionales, [])
 
-  const filas = salonFiltro ? resumen.datos.filter((f) => f.salon_id === salonFiltro) : resumen.datos
+  const [busqueda, setBusqueda] = useState('')
+  const texto = busqueda.trim().toLowerCase()
+  const filas = resumen.datos.filter((f) => (!salonFiltro || f.salon_id === salonFiltro) && (!texto || f.docente.toLowerCase().includes(texto)))
   const docentes = porDocente(filas)
   const t = totales(filas)
   const salones = [...new Map(resumen.datos.map((f) => [f.salon_id, f.salon])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
@@ -589,25 +650,30 @@ export default function HorasDocentes({ puedeEditar = false, docentes: listaDoce
 
   return (
     <>
-      <PageHeader title="Teacher hours" description="Entry and exit of each class, by payment period (from the 28th to the 27th)" />
-      <EnlaceZoom puedeEditar={puedeEditar} servicio={servicio} />
-
-      {puedeEditar && (
-        <div className="mb-3 flex justify-end">
-          <Button type="button" onClick={() => setAgregando(true)}>
-            Add additional hours
-          </Button>
-        </div>
-      )}
+      <PageHeader
+        title="Teacher hours"
+        description="Classes and additional hours by payment period (from the 28th to the 27th)"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={exportar} disabled={filas.length === 0}>
+              <Icon name="copy" className="h-4 w-4" /> Export CSV
+            </Button>
+            {puedeEditar && (
+              <Button type="button" onClick={() => setAgregando(true)}>
+                Add additional hours
+              </Button>
+            )}
+          </div>
+        }
+      />
       {agregando && <AgregarAdicional docentes={listaDocentes} servicio={servicio} onClose={() => setAgregando(false)} onGuardado={() => Promise.all([adicionales.recargar(), resumen.recargar()])} />}
-      <RevisionAdicionales lista={adicionales} puedeEditar={puedeEditar} servicio={servicio} onCambio={() => Promise.all([adicionales.recargar(), resumen.recargar()])} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex items-center rounded-full border border-slate-200 bg-white">
+        <div className="inline-flex h-10 items-center rounded-full border border-brand-200 bg-white">
           <button type="button" onClick={() => setPeriodo(moverPeriodo(periodo, -1))} className="rounded-full p-2 text-slate-500 hover:text-brand-700" aria-label="Previous period">
             <Icon name="back" className="h-4 w-4" />
           </button>
-          <span className="px-2 text-sm font-semibold text-slate-900">{etiquetaPeriodo(periodo)}</span>
+          <span className="min-w-44 px-2 text-center text-sm font-semibold text-slate-900">{etiquetaPeriodo(periodo)}</span>
           <button type="button" onClick={() => setPeriodo(moverPeriodo(periodo, 1))} className="rounded-full p-2 text-slate-500 hover:text-brand-700" aria-label="Next period">
             <Icon name="back" className="h-4 w-4 rotate-180" />
           </button>
@@ -617,7 +683,8 @@ export default function HorasDocentes({ puedeEditar = false, docentes: listaDoce
             Current period
           </Button>
         )}
-        <select value={salonFiltro} onChange={(e) => setSalonFiltro(e.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink" aria-label="Classroom">
+        <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Search teacher…" aria-label="Search teacher" className="h-10 w-48 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink" />
+        <select value={salonFiltro} onChange={(e) => setSalonFiltro(e.target.value)} className="h-10 max-w-56 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink" aria-label="Classroom">
           <option value="">All classrooms</option>
           {salones.map(([id, nombre]) => (
             <option key={id} value={id}>
@@ -625,96 +692,59 @@ export default function HorasDocentes({ puedeEditar = false, docentes: listaDoce
             </option>
           ))}
         </select>
-        <label className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700">
+        <label className="ml-auto inline-flex h-10 items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={mostrarNoPagadas} onChange={(e) => setMostrarNoPagadas(e.target.checked)} />
           Show classes not counted
         </label>
-        <Button type="button" variant="secondary" className="ml-auto" onClick={exportar} disabled={filas.length === 0}>
-          <Icon name="copy" className="h-4 w-4" /> Export CSV
-        </Button>
       </div>
+
+      <RevisionAdicionales lista={adicionales} puedeEditar={puedeEditar} servicio={servicio} onCambio={() => Promise.all([adicionales.recargar(), resumen.recargar()])} />
 
       {resumen.error ? (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Could not load the report: {resumen.error}</p>
       ) : (
         <>
-          <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Dato titulo="Amount to pay" valor={fmtSoles(t.monto)} detalle={sinTarifa > 0 ? `${sinTarifa} classroom(s) without a rate` : 'Hours to pay × rate per hour'} destacado />
-            <Dato titulo="Hours to pay" valor={fmtMinutos(t.minutos_pagables)} detalle={`${t.dictadas} classes held`} />
-            <Dato titulo="Scheduled hours" valor={fmtMinutos(t.minutos_programados)} detalle={`${t.programadas} classes in the period`} />
-            <Dato titulo="No entry mark" valor={t.sin_marca} detalle="Past classes without an entry" />
-            <Dato titulo="Late minutes" valor={t.minutos_tarde} detalle="Sum of entries after the start time" />
+          <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+            <div className="rounded-2xl bg-brand-700 p-4 text-white shadow-sm">
+              <p className="text-xs font-medium text-brand-100">Amount to pay</p>
+              <p className="mt-1 text-3xl font-bold tabular-nums">{fmtSoles(t.monto)}</p>
+              <p className="mt-0.5 text-xs text-brand-100">
+                {docentes.length} teacher{docentes.length === 1 ? '' : 's'} · {docentes.filter((d) => pagoDe(d.docente_id)).length} paid
+                {sinTarifa > 0 && ` · ${sinTarifa} classroom(s) without a rate`}
+              </p>
+            </div>
+            <Dato titulo="Hours to pay" valor={fmtMinutos(t.minutos_pagables)} detalle={`${fmtMinutos(t.minutos_programados)} scheduled`} />
+            <Dato titulo="Without entry mark" valor={t.sin_marca} detalle={`${t.dictadas} of ${t.programadas} classes held`} alerta={t.sin_marca > 0} />
+            <Dato titulo="Late minutes" valor={t.minutos_tarde} detalle="Entries after the start time" />
           </div>
 
-          <Card>
-            {resumen.cargando ? (
-              <p className="px-4 py-8 text-center text-sm text-slate-500">Loading…</p>
-            ) : docentes.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-slate-500">There are no classes in this period.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-                    <tr>
-                      <th className="px-4 py-2">Teacher / classroom</th>
-                      <th className="px-2 py-2 text-center">Classes</th>
-                      <th className="px-2 py-2 text-center">Held</th>
-                      <th className="px-2 py-2 text-center">No mark</th>
-                      <th className="px-2 py-2 text-right">Scheduled</th>
-                      <th className="px-2 py-2 text-right">To pay</th>
-                      <th className="px-2 py-2 text-right">Late</th>
-                      <th className="px-4 py-2 text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {docentes.map((d) => (
-                      <Fragment key={d.docente_id}>
-                        <tr className="cursor-pointer bg-white hover:bg-brand-50/40" onClick={() => setAbierto(abierto === d.docente_id ? null : d.docente_id)}>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">
-                            <span className="inline-flex items-center gap-2">
-                              <Icon name="down" className={`h-4 w-4 text-slate-400 transition-transform ${abierto === d.docente_id ? '' : '-rotate-90'}`} />
-                              {d.docente}
-                              {pagoDe(d.docente_id) && <Badge color="brand">Paid</Badge>}
-                            </span>
-                          </td>
-                          <td className="px-2 py-2.5 text-center">{d.programadas}</td>
-                          <td className="px-2 py-2.5 text-center">{d.dictadas}</td>
-                          <td className={`px-2 py-2.5 text-center ${d.sin_marca > 0 ? 'font-semibold text-peach-700' : ''}`}>{d.sin_marca}</td>
-                          <td className="px-2 py-2.5 text-right text-slate-600">{fmtMinutos(d.minutos_programados)}</td>
-                          <td className="px-2 py-2.5 text-right font-semibold text-brand-700">{fmtMinutos(d.minutos_pagables)}</td>
-                          <td className="px-2 py-2.5 text-right text-slate-600">{d.minutos_tarde} min</td>
-                          <td className="px-4 py-2.5 text-right font-semibold text-slate-900">{fmtSoles(d.monto)}</td>
-                        </tr>
-                        {abierto === d.docente_id && (
-                          <>
-                            <tr className="bg-slate-50/40">
-                              <td colSpan={8} className="py-1.5 pl-11 pr-4">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <MarcaNativo docente={d} puedeEditar={puedeEditar && !pagoDe(d.docente_id)} servicio={servicio} onCambio={resumen.recargar} />
-                                  {puedeEditar && (
-                                    <Button type="button" variant={pagoDe(d.docente_id) ? 'ghost' : 'primary'} className="px-3 py-1 text-xs" onClick={() => setPagando(d)}>
-                                      {pagoDe(d.docente_id) ? 'Paid · reopen' : 'Mark as paid'}
-                                    </Button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td colSpan={8} className="p-0">
-                                <DetalleDocente periodo={periodo} docente={d} puedeEditar={puedeEditar} bloqueado={!!pagoDe(d.docente_id)} servicio={servicio} servicios={servicios} mostrarNoPagadas={mostrarNoPagadas} onCambio={resumen.recargar} />
-                              </td>
-                            </tr>
-                          </>
-                        )}
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+          {resumen.cargando ? (
+            <p className="px-4 py-8 text-center text-sm text-slate-500">Loading…</p>
+          ) : docentes.length === 0 ? (
+            <Card className="px-4 py-8 text-center text-sm text-slate-500">{resumen.datos.length ? 'No teacher matches the filters.' : 'There are no classes in this period.'}</Card>
+          ) : (
+            <div className="space-y-2">
+              {docentes.map((d) => {
+                const pagado = !!pagoDe(d.docente_id)
+                return (
+                  <FilaDocente key={d.docente_id} d={d} abierto={abierto === d.docente_id} pagado={pagado} onAlternar={() => setAbierto(abierto === d.docente_id ? null : d.docente_id)}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 px-4 pt-3">
+                      <MarcaNativo docente={d} puedeEditar={puedeEditar && !pagado} servicio={servicio} onCambio={resumen.recargar} />
+                      {puedeEditar && (
+                        <Button type="button" variant={pagado ? 'secondary' : 'primary'} className="ml-auto" onClick={() => setPagando(porDocente(resumen.datos).find((x) => x.docente_id === d.docente_id))}>
+                          {pagado ? 'Paid · reopen' : 'Mark as paid'}
+                        </Button>
+                      )}
+                    </div>
+                    <DetalleDocente listaDocentes={listaDocentes} periodo={periodo} docente={d} puedeEditar={puedeEditar} bloqueado={pagado} servicio={servicio} servicios={servicios} mostrarNoPagadas={mostrarNoPagadas} onCambio={resumen.recargar} />
+                  </FilaDocente>
+                )
+              })}
+            </div>
+          )}
         </>
       )}
+      <EnlaceZoom puedeEditar={puedeEditar} servicio={servicio} />
       {pagando && (
         <PagarPeriodo
           docente={pagando}

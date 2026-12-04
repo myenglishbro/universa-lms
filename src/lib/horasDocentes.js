@@ -82,32 +82,59 @@ export const minutosPagados = (f) => Number(f.minutos_pagados ?? f.minutos_progr
 export const montoClase = (f, precio) => (precio == null ? null : Math.round((minutosPagados(f) / 60) * Number(precio) * 100) / 100)
 
 // Reporte de pago de un docente en el periodo, como página HTML lista para imprimir o guardar como PDF.
-// grupos: [{ s: fila del resumen (salón o paquete), clases: filas del detalle de ese grupo }].
+// grupos: [{ s: fila del resumen (salón, paquete o actividad adicional), clases: filas del detalle de ese grupo }].
 export function reportePagoHtml(docente, periodo, grupos) {
-  const total = grupos.reduce((a, g) => a + (Number(g.s.monto) || 0), 0)
-  const minutos = grupos.reduce((a, g) => a + (Number(g.s.minutos_pagables) || 0), 0)
+  const suma = (k) => grupos.reduce((a, g) => a + (Number(g.s[k]) || 0), 0)
+  const total = Math.round(suma('monto') * 100) / 100
+  const minutos = suma('minutos_pagables')
+  const cuantas = grupos.reduce((a, g) => a + g.clases.filter(sePaga).length, 0)
+  const tarifa = (s) => (s.precio_hora == null ? 'no rate' : `${fmtSoles(s.precio_hora)} / h`)
+  const horario = (f) => `${f.hora_inicio.slice(0, 5)}–${f.hora_fin.slice(0, 5)}`
+
+  const resumen = grupos
+    .map(({ s, clases }) => `<tr><td>${esc(s.salon)}</td><td class="r">${clases.filter(sePaga).length}</td><td class="r">${esc(fmtMinutos(s.minutos_pagables))}</td><td class="r">${esc(tarifa(s))}</td><td class="r b">${esc(fmtSoles(s.monto))}</td></tr>`)
+    .join('')
+
   const bloques = grupos
     .map(({ s, clases }) => {
       const pagadas = clases.filter(sePaga)
       const excluidas = clases.filter((f) => (f.dictada ?? !!f.entrada) && f.excluida)
+      if (!pagadas.length && !excluidas.length) return ''
       const filas = pagadas
-        .map((f) => `<tr><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td class="r">${esc(fmtMinutos(minutosPagados(f)))}${f.motivo_minutos ? `<br><small>scheduled ${esc(fmtMinutos(f.minutos_programados))} · ${esc(f.motivo_minutos)}</small>` : ''}</td><td class="r">${esc(fmtSoles(montoClase(f, s.precio_hora)))}</td></tr>`)
+        .map((f) => {
+          const notas = [f.tipo === 'adicional' ? f.nota : '', f.motivo_minutos ? `scheduled ${fmtMinutos(f.minutos_programados)} · ${f.motivo_minutos}` : ''].filter(Boolean)
+          return `<tr><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(horario(f))}${notas.map((n) => `<small>${esc(n)}</small>`).join('')}</td><td class="r">${esc(fmtMinutos(minutosPagados(f)))}</td><td class="r">${esc(fmtSoles(montoClase(f, s.precio_hora)))}</td></tr>`
+        })
         .join('')
-      const filasExcl = excluidas
-        .map((f) => `<tr class="x"><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(f.hora_inicio.slice(0, 5))}–${esc(f.hora_fin.slice(0, 5))}</td><td colspan="2">Not paid: ${esc(f.motivo_exclusion)}</td></tr>`)
-        .join('')
-      return `<h2>${esc(s.salon)} <small>${esc(s.servicio ?? '')} · ${s.precio_hora == null ? 'no rate' : esc(fmtSoles(s.precio_hora)) + ' / h'}${s.precio_ajustado ? ` (adjusted; standard ${esc(fmtSoles(s.precio_base))})` : ''}</small></h2>
-<table><thead><tr><th>Date</th><th>Time</th><th class="r">Hours</th><th class="r">Amount</th></tr></thead><tbody>${filas || '<tr><td colspan="4">No paid classes.</td></tr>'}${filasExcl}</tbody>
-<tfoot><tr><td colspan="2">Subtotal · ${pagadas.length} class${pagadas.length === 1 ? '' : 'es'}</td><td class="r">${esc(fmtMinutos(s.minutos_pagables))}</td><td class="r">${esc(fmtSoles(s.monto))}</td></tr></tfoot></table>`
+      const filasExcl = excluidas.map((f) => `<tr class="x"><td>${esc(formatoFecha(f.fecha))}</td><td>${esc(horario(f))}</td><td colspan="2">Not paid: ${esc(f.motivo_exclusion)}</td></tr>`).join('')
+      return `<section><header><h3>${esc(s.salon)}</h3><p>${esc(s.servicio ?? '')} · ${esc(tarifa(s))}${s.precio_ajustado ? ` (adjusted; standard ${esc(fmtSoles(s.precio_base))})` : ''}</p></header>
+<table><thead><tr><th class="f">Date</th><th>Time</th><th class="r n">Hours</th><th class="r n">Amount</th></tr></thead><tbody>${filas || '<tr><td colspan="4">No paid classes.</td></tr>'}${filasExcl}</tbody>
+<tfoot><tr><td colspan="2">Subtotal · ${pagadas.length} item${pagadas.length === 1 ? '' : 's'}</td><td class="r">${esc(fmtMinutos(s.minutos_pagables))}</td><td class="r">${esc(fmtSoles(s.monto))}</td></tr></tfoot></table></section>`
     })
     .join('')
+
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Payment report · ${esc(docente.docente)}</title><style>
-body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;margin:32px;font-size:13px}h1{font-size:20px;margin:0}p.s{color:#64748b;margin:4px 0 20px}
-h2{font-size:14px;margin:20px 0 6px}h2 small{font-weight:400;color:#64748b}table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
-th{font-size:11px;text-transform:uppercase;color:#64748b}.r{text-align:right}tr.x td{color:#94a3b8;text-decoration:none;font-style:italic}tfoot td{font-weight:600;border-top:2px solid #cbd5e1}
-.t{margin-top:24px;padding:12px;border:2px solid #0f172a;display:flex;justify-content:space-between;font-size:16px;font-weight:700}
-@media print{body{margin:12mm}}</style></head><body>
-<h1>Teacher payment report</h1><p class="s">${esc(docente.docente)} · period ${esc(etiquetaPeriodo(periodo))}</p>
-${bloques}<div class="t"><span>Total · ${esc(fmtMinutos(minutos))}</span><span>${esc(fmtSoles(Math.round(total * 100) / 100))}</span></div></body></html>`
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:system-ui,"Segoe UI",Arial,sans-serif;color:#1e1b2e;margin:0 auto;padding:32px;max-width:820px;font-size:12.5px;line-height:1.45}
+.top{background:#410099;color:#fff;border-radius:14px;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.marca{font-size:11px;font-weight:700;letter-spacing:.18em;color:#cbb5ee}h1{font-size:22px;margin:6px 0 0}.top p{margin:2px 0 0;color:#e6dcf7}.der{text-align:right}
+.cifras{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin:12px 0 4px}.cifra{border:1px solid #e6dcf7;border-radius:12px;padding:12px 16px}
+.cifra span{display:block;font-size:11px;color:#64748b}.cifra strong{font-size:20px;font-variant-numeric:tabular-nums}.cifra.t{background:#f4effc}.cifra.t strong{font-size:26px;color:#410099}
+h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#410099;margin:24px 0 8px}
+section{border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin-bottom:12px}section header{background:#f8fafc;padding:10px 12px;border-bottom:1px solid #e2e8f0}
+h3{font-size:13.5px;margin:0}section header p{margin:1px 0 0;color:#64748b;font-size:11.5px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:7px 12px;border-bottom:1px solid #eef1f6;text-align:left;vertical-align:top}
+th{font-size:10.5px;color:#64748b;font-weight:600}th.f{width:130px}th.n{width:100px}.r{text-align:right}.b{font-weight:700}
+small{display:block;color:#64748b;font-size:11px}tr.x td{color:#94a3b8;font-style:italic}tfoot td{font-weight:700;background:#f4effc;border-bottom:0}
+.firmas{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:56px}.firmas div{border-top:1px solid #94a3b8;padding-top:6px;text-align:center;color:#64748b}
+.pie{margin-top:20px;font-size:10.5px;color:#94a3b8;text-align:center}
+@page{margin:12mm}@media print{body{padding:0;max-width:none}tr,section header,.firmas{break-inside:avoid}section header{break-after:avoid}thead{display:table-header-group}tfoot{display:table-row-group}section{overflow:visible}}</style></head><body>
+<div class="top"><div><div class="marca">UNIVERSA</div><h1>Teacher payment report</h1><p>${esc(docente.docente)}</p></div><div class="der"><p>Payment period</p><p class="b">${esc(etiquetaPeriodo(periodo))}</p></div></div>
+<div class="cifras"><div class="cifra t"><span>Total to pay</span><strong>${esc(fmtSoles(total))}</strong></div><div class="cifra"><span>Hours to pay</span><strong>${esc(fmtMinutos(minutos))}</strong></div><div class="cifra"><span>Classes and activities</span><strong>${cuantas}</strong></div></div>
+<h2>Summary</h2><section><table><thead><tr><th>Classroom / activity</th><th class="r">Items</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${resumen}</tbody>
+<tfoot><tr><td>Total</td><td class="r">${cuantas}</td><td class="r">${esc(fmtMinutos(minutos))}</td><td></td><td class="r">${esc(fmtSoles(total))}</td></tr></tfoot></table></section>
+<h2>Detail</h2>${bloques}
+<div class="firmas"><div>Administration</div><div>${esc(docente.docente)}</div></div>
+<p class="pie">Amounts before bonuses or deductions · Generated on ${esc(formatoFecha(hoyLima()))}</p></body></html>`
 }
 const formatoFecha = (f) => corta(f, { weekday: 'short', month: 'short', day: 'numeric' })
