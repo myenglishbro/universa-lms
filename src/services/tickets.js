@@ -20,15 +20,27 @@ export const crearTicket = (t) =>
     p_responsables: t.responsables ?? [],
     p_fecha_limite: t.fecha_limite || null,
     p_area: t.area || null,
+    p_motivo_urgencia: t.motivo_urgencia || null,
+    p_proximo_paso: t.proximo_paso || null,
+    p_equipo: t.equipo || null,
   })
-// cambios: solo las claves a modificar (titulo, descripcion, tipo, prioridad, estado, area, responsables [lista de usuarios], fecha_limite).
+// cambios: solo las claves a modificar (titulo, descripcion, tipo, prioridad, estado, area, equipo, tomado_por, responsables [lista de usuarios], fecha_limite, proximo_paso, motivo_urgencia).
+// Al bajar la urgencia se puede enviar `nota` (queda como comentario).
 export const actualizarTicket = (id, cambios) => rpc('ticket_actualizar', { p_id: id, p_cambios: cambios })
 // `visibleDocente`: en una consulta de docente, el mensaje lo ve también el docente (si no, es un comentario interno).
 export const comentarTicket = (id, texto, visibleDocente = false) => rpc('ticket_comentar', { p_id: id, p_texto: texto, p_visible_docente: visibleDocente })
 // Guarda la lista completa de pasos [{ id, texto, hecho }] y devuelve la lista normalizada.
 export const guardarChecklist = (id, items) => rpc('ticket_checklist_guardar', { p_id: id, p_items: items })
+// Avisa a los responsables que alguien espera novedades (máximo una vez al día por ticket).
+export const pedirNovedades = (id) => rpc('ticket_pedir_novedades', { p_id: id })
+// Equipos (las áreas): [{ area, personas: nombres detrás de la cuenta, miembros: [user_id] }]. Solo un administrador los guarda.
+export const equiposTickets = () => rpc('ticket_equipos_listar')
+export const guardarEquipo = (area, personas, miembros) => rpc('ticket_equipo_guardar', { p_area: area, p_personas: personas, p_miembros: miembros })
 export const archivarTicket = (id, archivar = true) => rpc('ticket_archivar', { p_id: id, p_archivar: archivar })
 export const marcarLeidas = (ids = null) => rpc('ticket_marcar_leidas', { p_ids: ids })
+// Novedades de mis tickets: [{ ticket_id, sin_leer, nuevo, visto_at }] (comentarios de otros sin leer y asignados sin abrir). Dejar el ticket como visto al abrirlo y al cerrarlo.
+export const misNovedades = () => rpc('ticket_novedades')
+export const marcarVisto = (id) => rpc('ticket_marcar_visto', { p_id: id })
 
 // Cambios en vivo: llama a `alCambiar` cuando alguien modifica tickets, comentarios o historial. Devuelve la función para cancelar.
 // `filtro` (opcional, p. ej. «user_id=eq.<id>») limita los eventos a las filas que importan.

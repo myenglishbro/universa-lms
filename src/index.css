@@ -88,9 +88,11 @@ body {
 @keyframes tk-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes tk-pop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .tk-in { animation: tk-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes tk-lado { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.tk-lado { animation: tk-lado 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .tk-pop { animation: tk-pop 0.25s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .tk-in, .tk-pop { animation: none; }
+  .tk-in, .tk-pop, .tk-lado { animation: none; }
 }
 
 /* Pantalla de acceso: la mascota flota suavemente y las burbujas se desplazan. */

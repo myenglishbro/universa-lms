@@ -30,6 +30,18 @@ export const GUIA_TIPO = {
   incidencia: { icono: 'wrench', cuando: 'A problem that needs fixing' },
   informe: { icono: 'doc', cuando: 'Just to inform or report' },
 }
+// Cómo se elige la prioridad: no se pide «¿qué tan urgente?» sino «¿qué pasa si espera hasta mañana?». Cada respuesta corresponde a una prioridad.
+// Solo la primera es urgente, y exige un motivo; cada persona puede tener MAX_URGENTES abiertos (un administrador puede superar el tope).
+export const IMPACTOS = [
+  { value: 'urgente', label: 'A class or students are affected today', corto: 'Urgent', icono: 'alert', color: 'text-rose-600 bg-rose-50', activo: 'border-rose-500 bg-rose-50/60 ring-rose-500' },
+  { value: 'alta', label: 'Someone is blocked or a deadline is at risk', corto: 'High', icono: 'upup', color: 'text-peach-700 bg-peach-100', activo: 'border-peach-500 bg-peach-50 ring-peach-500' },
+  { value: 'media', label: 'Normal work', corto: 'Normal', icono: 'equal', color: 'text-brand-700 bg-brand-100', activo: 'border-brand-500 bg-brand-50/60 ring-brand-500' },
+  { value: 'baja', label: 'It can wait', corto: 'Low', icono: 'down', color: 'text-slate-500 bg-slate-100', activo: 'border-slate-400 bg-slate-50 ring-slate-400' },
+]
+export const MAX_URGENTES = 3
+// Urgentes abiertos creados por una persona (los que cuentan para el tope).
+export const urgentesAbiertos = (tickets, uid) => tickets.filter((t) => t.creado_por === uid && t.prioridad === 'urgente' && t.estado !== 'realizado' && !t.archivado && t.origen !== 'docente').length
+
 // Áreas a las que puede ir dirigido un ticket: icono, color y para qué sirve (siempre visibles al elegir).
 export const AREAS = [
   { value: 'academica', label: 'Academic', icono: 'book', cuando: 'Teachers, classes, levels, grades', chip: 'bg-brand-50 text-brand-700 ring-brand-100', punto: 'bg-brand-500' },
@@ -81,18 +93,45 @@ export const hoyLima = () => new Date().toLocaleDateString('en-CA', { timeZone: 
 // Responsables de un ticket: la lista nueva o, en tickets anteriores, el único responsable.
 export const responsablesDe = (t) => (t.responsables?.length ? t.responsables : t.responsable_id ? [t.responsable_id] : [])
 
+// Un ticket es «mío» si me lo asignaron a mí o a un equipo del que formo parte (`equipos`: las áreas de mis equipos).
+export const esMio = (t, uid, equipos = []) => responsablesDe(t).includes(uid) || Boolean(t.equipo && equipos.includes(t.equipo))
+// Equipos (áreas) a los que pertenece una cuenta, a partir de la lista de ticket_equipos_listar.
+export const equiposDe = (lista, uid) => (lista ?? []).filter((e) => e.miembros?.includes(uid)).map((e) => e.area)
+
 // Vencido = tiene fecha límite pasada y aún no está realizado.
 export const vencido = (t, hoy = hoyLima()) => Boolean(t.fecha_limite) && t.estado !== 'realizado' && t.fecha_limite < hoy
 
+// Suma días a una fecha AAAA-MM-DD.
+export const sumarDias = (fecha, n) => {
+  const d = new Date(`${fecha}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+// «today», «yesterday», «3 days ago»… para mostrar la última actualización.
+export function haceCuanto(iso, ahora = Date.now()) {
+  const min = Math.max(0, Math.floor((ahora - new Date(iso).getTime()) / 60000))
+  if (min < 2) return 'just now'
+  if (min < 60) return `${min} min ago`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h} h ago`
+  const d = Math.floor(h / 24)
+  return d === 1 ? 'yesterday' : `${d} days ago`
+}
+
 const sinTildes = (s) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-// vista: todos | docentes | mios | creados | urgentes | vencidos | estancados | archivados. Los archivados solo se ven en su vista.
-export function filtrarTickets(tickets, { vista = 'todos', estado = '', prioridad = '', tipo = '', area = '', responsable = '', texto = '' }, uid, hoy = hoyLima(), ahora = Date.now()) {
+// vista: atencion | todos | docentes | mios | creados | urgentes | vencidos | estancados | archivados. Los archivados solo se ven en su vista.
+// vista «atencion»: lo que me toca mirar (ver motivosAtencion); `motivo` la reduce a un solo motivo y `novedades` es el mapa { ticket_id: { sin_leer, nuevo } }.
+export function filtrarTickets(tickets, { vista = 'todos', estado = '', prioridad = '', tipo = '', area = '', responsable = '', texto = '', novedades = {}, motivo = '', equipos = [] }, uid, hoy = hoyLima(), ahora = Date.now()) {
   const q = sinTildes(texto.trim())
   return tickets.filter((t) => {
     if (vista === 'archivados' ? !t.archivado : t.archivado) return false
     if (vista === 'docentes' && t.origen !== 'docente') return false
-    if (vista === 'mios' && !responsablesDe(t).includes(uid)) return false
+    if (vista === 'atencion') {
+      const m = motivosAtencion(t, uid, novedades, hoy, ahora, equipos)
+      if (!(motivo ? m.includes(motivo) : m.length > 0)) return false
+    }
+    if (vista === 'mios' && !esMio(t, uid, equipos)) return false
     if (vista === 'creados' && t.creado_por !== uid) return false
     if (vista === 'urgentes' && !(t.prioridad === 'urgente' && t.estado !== 'realizado')) return false
     if (vista === 'vencidos' && !vencido(t, hoy)) return false
@@ -105,6 +144,66 @@ export function filtrarTickets(tickets, { vista = 'todos', estado = '', priorida
     if (q && !sinTildes(t.titulo).includes(q) && !sinTildes(t.codigo).includes(q)) return false
     return true
   })
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// «Necesita mi atención»: que ningún ticket se pase
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const HORAS_POR_VENCER = 48
+// Por vencer = fecha límite hoy o dentro de los próximos 2 días y aún no realizado (los vencidos van aparte).
+export const porVencer = (t, hoy = hoyLima()) => Boolean(t.fecha_limite) && t.estado !== 'realizado' && t.fecha_limite >= hoy && t.fecha_limite <= sumarDias(hoy, HORAS_POR_VENCER / 24)
+
+// Por qué un ticket pide mi atención: comentarios de otros sin leer (si participo), asignado y sin abrir, vencido, por vencer o estancado (si es mío).
+// `novedades`: { [ticket_id]: { sin_leer, nuevo } }. Devuelve una lista de claves: comentarios | nuevos | vencidos | porVencer | estancados.
+export function motivosAtencion(t, uid, novedades = {}, hoy = hoyLima(), ahora = Date.now(), equipos = []) {
+  if (t.archivado) return []
+  const n = novedades[t.id]
+  const m = []
+  if (n?.sin_leer > 0) m.push('comentarios')
+  if (esMio(t, uid, equipos)) {
+    if (n?.nuevo && t.estado !== 'realizado') m.push('nuevos')
+    if (vencido(t, hoy)) m.push('vencidos')
+    else if (porVencer(t, hoy)) m.push('porVencer')
+    if (estancado(t, ahora)) m.push('estancados')
+  }
+  return m
+}
+
+// Cuántos tickets hay por motivo (para la franja de resumen). Un ticket puede contar en varios motivos.
+export function resumenAtencion(tickets, uid, novedades = {}, hoy = hoyLima(), ahora = Date.now(), equipos = []) {
+  const r = { comentarios: 0, nuevos: 0, vencidos: 0, porVencer: 0, estancados: 0 }
+  for (const t of tickets) for (const m of motivosAtencion(t, uid, novedades, hoy, ahora, equipos)) r[m]++
+  return r
+}
+
+// Avisos de la campana agrupados: los comentarios y cambios de estado del mismo ticket (sin leer o leídos) se juntan en una sola línea.
+export function agruparNotificaciones(items) {
+  const grupos = []
+  const indice = new Map()
+  for (const n of items) {
+    const agrupable = n.tipo === 'comentario' || n.tipo === 'estado'
+    const clave = agrupable ? `${n.ticket_id}|${n.tipo}|${n.leida}` : n.id
+    let g = indice.get(clave)
+    if (!g) {
+      g = { clave, tipo: n.tipo, ticket_id: n.ticket_id, ids: [], leida: n.leida, created_at: n.created_at, mensaje: n.mensaje, creado_por: n.creado_por, cantidad: 0 }
+      indice.set(clave, g)
+      grupos.push(g)
+    }
+    g.ids.push(n.id)
+    g.cantidad++
+  }
+  return grupos
+}
+
+// Texto de un aviso agrupado. `ticket` puede faltar (archivado o no cargado): entonces se usa el mensaje guardado.
+export function textoNotificacion(g, ticket, nombre) {
+  if (!ticket || (g.tipo !== 'comentario' && g.tipo !== 'estado')) return g.mensaje
+  const quien = nombreCorto(nombre(g.creado_por), 'Someone')
+  const que = `${ticket.codigo}: ${ticket.titulo}`
+  if (g.tipo === 'comentario') return g.cantidad > 1 ? `${g.cantidad} new comments on ${que}` : `${quien} commented on ${que}`
+  const ahora = etiquetaEstado(ticket.estado)
+  return g.cantidad > 1 ? `${que} changed status ${g.cantidad} times (now ${ahora})` : `${quien} changed the status of ${que} (now ${ahora})`
 }
 
 const PESO = { urgente: 0, alta: 1, media: 2, baja: 3 }
@@ -122,13 +221,14 @@ export function textoHistorial(h, nombre) {
   const quien = nombre(h.usuario_id)
   if (h.accion === 'cambió') {
     const lista = (v) => (v ? v.split(',').map((id) => nombreCorto(nombre(id), 'someone')).join(', ') : 'nobody')
-    const valor = (v) => (h.campo === 'responsables' ? lista(v) : h.campo === 'responsable' ? nombre(v, 'nobody') : h.campo === 'estado' ? etiquetaEstado(v) : h.campo === 'prioridad' ? etiquetaPrioridad(v) : h.campo === 'tipo' ? etiquetaTipo(v) : h.campo === 'area' ? (v ? etiquetaArea(v) : 'no area') : v || '—')
-    const campo = { titulo: 'the title', descripcion: 'the description', tipo: 'the type', area: 'the area', prioridad: 'the priority', estado: 'the status', responsable: 'the assignee', responsables: 'the assignees', fecha_limite: 'the due date', checklist: 'the checklist' }[h.campo] ?? h.campo
+    const valor = (v) => (h.campo === 'responsables' ? lista(v) : h.campo === 'responsable' ? nombre(v, 'nobody') : h.campo === 'estado' ? etiquetaEstado(v) : h.campo === 'prioridad' ? etiquetaPrioridad(v) : h.campo === 'tipo' ? etiquetaTipo(v) : h.campo === 'area' || h.campo === 'equipo' ? (v ? etiquetaArea(v) : h.campo === 'equipo' ? 'no team' : 'no area') : v || '—')
+    const campo = { titulo: 'the title', descripcion: 'the description', tipo: 'the type', area: 'the area', prioridad: 'the priority', estado: 'the status', responsable: 'the assignee', responsables: 'the assignees', fecha_limite: 'the due date', checklist: 'the checklist', proximo_paso: 'the next step', motivo_urgencia: 'the urgency reason', equipo: 'the team', tomado_por: 'who is on it' }[h.campo] ?? h.campo
     if (h.campo === 'descripcion') return `${quien} edited the description`
     return `${quien} changed ${campo}: ${valor(h.valor_anterior)} → ${valor(h.valor_nuevo)}`
   }
   const verbo = { 'creó': 'created', 'archivó': 'archived', 'restauró': 'restored' }[h.accion] ?? h.accion
   if (h.accion === 'respondió al docente') return `${quien} replied to the teacher`
+  if (h.accion === 'pidió novedades') return `${quien} asked for an update`
   return h.accion === 'comentó' ? `${quien} commented` : `${quien} ${verbo} the ticket`
 }
 

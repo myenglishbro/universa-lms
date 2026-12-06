@@ -3,15 +3,9 @@ import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Icon from '../ui/Icon'
 import Modal from '../ui/Modal'
-import { AREAS, GUIA_PRIORIDAD, GUIA_TIPO, PLANTILLAS, PRIORIDADES, TIPOS, hoyLima } from '../../lib/tickets'
+import { AREAS, IMPACTOS, MAX_URGENTES, PLANTILLAS, TIPOS, hoyLima, sumarDias } from '../../lib/tickets'
 import { crearTicket } from '../../services/tickets'
-import ResponsablesPicker from './ResponsablesPicker'
-
-const sumarDias = (fecha, n) => {
-  const d = new Date(`${fecha}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
+import Asignar from './Asignar'
 
 export function Seccion({ numero, titulo, children }) {
   return (
@@ -85,22 +79,31 @@ export function SelectorArea({ valor, onChange }) {
   )
 }
 
-// `personal`: usuarios administrativos activos para elegir responsable (opcional).
-export default function TicketNuevo({ personal, miId, onCerrar, onCreado }) {
-  const [f, setF] = useState({ titulo: '', descripcion: PLANTILLAS.tarea, tipo: 'tarea', area: '', prioridad: 'media', responsables: [], fecha_limite: '' })
+// Pregunta corta: «¿Qué pasa si esto espera hasta mañana?». La respuesta define la prioridad (ver IMPACTOS en lib/tickets).
+function Etiqueta({ children, ayuda }) {
+  return (
+    <div className="mb-2">
+      <p className="text-sm font-semibold text-slate-900">{children}</p>
+      {ayuda && <p className="text-xs text-slate-500">{ayuda}</p>}
+    </div>
+  )
+}
+
+// `personal`: usuarios administrativos. `urgentes`: urgentes abiertos que ya creó la persona (para avisar del tope).
+export default function TicketNuevo({ personal, miId, equipos = [], urgentes = 0, onCerrar, onCreado }) {
+  const [f, setF] = useState({ titulo: '', descripcion: '', tipo: 'tarea', area: '', equipo: '', prioridad: 'media', motivo_urgencia: '', responsables: [], fecha_limite: '' })
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const hoy = hoyLima()
   const poner = (k, v) => setF((p) => ({ ...p, [k]: v }))
   const cambiar = (k) => (e) => poner(k, e.target.value)
-  // Al cambiar el tipo se propone la plantilla del nuevo tipo, salvo que la descripción ya tenga texto propio.
-  const cambiarTipo = (tipo) => {
-    setF((p) => ({ ...p, tipo, descripcion: !p.descripcion.trim() || p.descripcion === PLANTILLAS[p.tipo] ? PLANTILLAS[tipo] ?? '' : p.descripcion }))
-  }
+  const esAdmin = personal.find((p) => p.user_id === miId)?.rol === 'admin'
+  const topeLleno = !esAdmin && urgentes >= MAX_URGENTES
+  const falta = !f.titulo.trim() ? 'Write what is needed.' : f.prioridad === 'urgente' && f.motivo_urgencia.trim().length < 5 ? 'Explain what is affected today.' : ''
 
   const guardar = async (e) => {
     e.preventDefault()
-    if (guardando) return
+    if (guardando || falta) return
     setGuardando(true)
     setError('')
     try {
@@ -114,73 +117,97 @@ export default function TicketNuevo({ personal, miId, onCerrar, onCreado }) {
   }
 
   return (
-    <Modal title="New ticket" wide="xl" onClose={onCerrar}>
-      <form onSubmit={guardar} className="space-y-4">
-        <Seccion numero="1" titulo="What needs to be done?">
-          <Field label="Title" value={f.titulo} onChange={cambiar('titulo')} maxLength={200} required autoFocus placeholder="E.g.: Schedule placement exam" />
-        </Seccion>
+    <Modal title="New ticket" wide onClose={onCerrar}>
+      <form onSubmit={guardar} className="space-y-6">
+        <label className="block">
+          <span className="sr-only">What is needed</span>
+          <input
+            value={f.titulo}
+            onChange={cambiar('titulo')}
+            maxLength={200}
+            autoFocus
+            required
+            placeholder="What is needed? E.g.: Schedule the placement exam"
+            className="w-full border-0 border-b-2 border-slate-200 bg-transparent px-0 pb-2 text-xl focus:outline-none font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-0"
+          />
+        </label>
 
-        <Seccion numero="2" titulo="Which area is it for?">
-          <SelectorArea valor={f.area} onChange={(v) => poner('area', v)} />
-        </Seccion>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-        <Seccion numero="3" titulo="Type of ticket">
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Type of ticket">
-            {TIPOS.map((t) => (
-              <Opcion key={t.value} activo={f.tipo === t.value} onClick={() => cambiarTipo(t.value)} icono={GUIA_TIPO[t.value].icono} titulo={t.label} texto={GUIA_TIPO[t.value].cuando} />
-            ))}
-          </div>
-        </Seccion>
-
-        <Seccion numero="4" titulo="How urgent is it?">
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Priority">
-            {PRIORIDADES.slice()
-              .reverse()
-              .map((p) => (
-                <Opcion key={p.value} activo={f.prioridad === p.value} onClick={() => poner('prioridad', p.value)} icono={GUIA_PRIORIDAD[p.value].icono} colorIcono={GUIA_PRIORIDAD[p.value].color} titulo={p.label} texto={GUIA_PRIORIDAD[p.value].cuando} />
-              ))}
-          </div>
-        </Seccion>
+        <div>
+          <Etiqueta ayuda="A team, one or more people, or both. They get a notification.">Who is it for?</Etiqueta>
+          <Asignar personal={personal} equipos={equipos} personas={f.responsables} equipo={f.equipo} miId={miId} onPersonas={(r) => poner('responsables', r)} onEquipo={(e) => poner('equipo', e)} />
         </div>
 
-        <Seccion numero="5" titulo="Details">
-          <Field as="textarea" rows={5} label="Description" value={f.descripcion} onChange={cambiar('descripcion')} maxLength={5000} hint="A template is suggested: fill it in or edit it." />
-        </Seccion>
-
-        <Seccion numero="6" titulo="Who and when">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Field type="date" label="Due date (optional)" value={f.fecha_limite} onChange={cambiar('fecha_limite')} />
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {[['Today', hoy], ['Tomorrow', sumarDias(hoy, 1)], ['In a week', sumarDias(hoy, 7)]].map(([label, fecha]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => poner('fecha_limite', fecha)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${f.fecha_limite === fecha ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                {f.fecha_limite && (
-                  <button type="button" onClick={() => poner('fecha_limite', '')} className="rounded-full px-3 py-1 text-xs font-medium text-slate-500 hover:text-slate-800">
-                    Clear
-                  </button>
-                )}
-              </div>
-            </div>
-            <ResponsablesPicker personal={personal} valor={f.responsables} miId={miId} onChange={(responsables) => poner('responsables', responsables)} />
+        <div>
+          <Etiqueta>When is it needed?</Etiqueta>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[['Today', hoy], ['Tomorrow', sumarDias(hoy, 1)], ['In a week', sumarDias(hoy, 7)]].map(([label, fecha]) => (
+              <button key={label} type="button" onClick={() => poner('fecha_limite', f.fecha_limite === fecha ? '' : fecha)} aria-pressed={f.fecha_limite === fecha} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${f.fecha_limite === fecha ? 'bg-brand-600 text-white shadow-sm shadow-brand-600/30' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-brand-50 hover:ring-brand-200'}`}>
+                {label}
+              </button>
+            ))}
+            <input type="date" aria-label="Pick a date" value={f.fecha_limite} onChange={cambiar('fecha_limite')} className="rounded-full border-0 bg-white px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-200 focus:ring-2 focus:ring-brand-500" />
+            {!f.fecha_limite && <span className="text-xs text-slate-400">No date</span>}
           </div>
-        </Seccion>
+        </div>
+
+        <div>
+          <Etiqueta ayuda="Think about what happens if it waits until tomorrow.">How important is it?</Etiqueta>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Importance">
+            {IMPACTOS.map((o) => {
+              const on = f.prioridad === o.value
+              const bloqueado = o.value === 'urgente' && topeLleno
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={bloqueado}
+                  onClick={() => poner('prioridad', o.value)}
+                  className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 ${on ? `${o.activo} ring-1` : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${o.color}`}>
+                    <Icon name={o.icono} className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900">{o.corto}</span>
+                    <span className="block text-xs leading-snug text-slate-500">{o.label}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {topeLleno && <p className="mt-2 text-xs text-peach-700">You already have {MAX_URGENTES} open urgent tickets. Finish one first, or ask an administrator to confirm it.</p>}
+          {f.prioridad === 'urgente' && (
+            <label className="mt-3 block">
+              <span className="mb-1 block text-sm font-medium text-rose-700">What exactly is affected today?</span>
+              <input value={f.motivo_urgencia} onChange={cambiar('motivo_urgencia')} maxLength={300} required placeholder="E.g.: Level B2 class at 6 pm has no teacher" className="w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3 py-2 text-sm focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-200" />
+              <span className="mt-1 block text-xs text-slate-500">The person who receives it will see this reason. If it is not really urgent, they can lower it.</span>
+            </label>
+          )}
+        </div>
+
+        <details className="group rounded-2xl bg-slate-50 px-4 py-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-700 marker:hidden">
+            More details (optional)
+            <Icon name="down" className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+          </summary>
+          <div className="mt-3 space-y-4">
+            <Field as="textarea" rows={4} label="Description" value={f.descripcion} onChange={cambiar('descripcion')} maxLength={5000} placeholder="Add any detail that helps the person who receives it." />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Type" options={TIPOS} value={f.tipo} onChange={cambiar('tipo')} />
+              <Field label="Area" options={[{ value: '', label: 'No area' }, ...AREAS.map((a) => ({ value: a.value, label: a.label }))]} value={f.area} onChange={cambiar('area')} />
+            </div>
+          </div>
+        </details>
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-          {!f.area && <span className="mr-auto text-xs text-peach-700">Choose the area this ticket is for.</span>}
+          {falta && <span className="mr-auto text-xs text-slate-500">{falta}</span>}
           <Button type="button" variant="ghost" onClick={onCerrar}>
             Cancel
           </Button>
-          <Button type="submit" disabled={guardando || !f.titulo.trim() || !f.area}>
+          <Button type="submit" disabled={guardando || Boolean(falta)}>
             {guardando ? 'Creating…' : 'Create ticket'}
           </Button>
         </div>

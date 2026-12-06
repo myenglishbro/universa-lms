@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import EquiposAdmin from '../components/tickets/EquiposAdmin'
 import TicketDetalle from '../components/tickets/TicketDetalle'
 import TicketCalendario from '../components/tickets/TicketCalendario'
 import TicketNuevo from '../components/tickets/TicketNuevo'
@@ -8,20 +9,34 @@ import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import Field, { inputClass } from '../components/ui/Field'
 import Icon from '../components/ui/Icon'
+import Modal from '../components/ui/Modal'
 import PageHeader from '../components/ui/PageHeader'
+import Tabs from '../components/ui/Tabs'
 import useCarga from '../hooks/useCarga'
-import { AREAS, ESTADOS, PRIORIDADES, TIPOS, etiquetaArea, filtrarTickets, nombreCorto } from '../lib/tickets'
-import { actualizarTicket, listarTickets, personalTickets, suscribirTickets } from '../services/tickets'
+import { AREAS, ESTADOS, PRIORIDADES, TIPOS, agruparNotificaciones, equiposDe, etiquetaArea, filtrarTickets, nombreCorto, resumenAtencion, textoNotificacion, urgentesAbiertos } from '../lib/tickets'
+import { actualizarTicket, equiposTickets, listarTickets, marcarVisto, misNovedades, personalTickets, suscribirTickets } from '../services/tickets'
 
+// Pestañas principales (lo de todos los días) y, en «More», las vistas que se usan de vez en cuando.
 const VISTAS = [
-  { id: 'todos', label: 'All' },
-  { id: 'docentes', label: 'Teacher questions' },
+  { id: 'atencion', label: 'Needs my attention' },
   { id: 'mios', label: 'My tickets' },
   { id: 'creados', label: 'Created by me' },
+  { id: 'todos', label: 'All' },
+]
+const VISTAS_MAS = [
+  { id: 'docentes', label: 'Teacher questions' },
   { id: 'urgentes', label: 'Urgent' },
   { id: 'vencidos', label: 'Overdue' },
   { id: 'estancados', label: 'Stalled' },
   { id: 'archivados', label: 'Archived' },
+]
+// Franja de resumen: cada motivo lleva a la vista «Needs my attention» filtrada por ese motivo.
+const MOTIVOS = [
+  { id: 'comentarios', texto: (n) => `${n} with new comments`, color: 'bg-brand-600 text-white' },
+  { id: 'nuevos', texto: (n) => `${n} new for you`, color: 'bg-brand-100 text-brand-800' },
+  { id: 'vencidos', texto: (n) => `${n} overdue`, color: 'bg-rose-100 text-rose-700' },
+  { id: 'porVencer', texto: (n) => `${n} due soon`, color: 'bg-peach-100 text-peach-700' },
+  { id: 'estancados', texto: (n) => `${n} stalled`, color: 'bg-slate-200 text-slate-700' },
 ]
 const SIN_FILTROS = { estado: '', prioridad: '', tipo: '', area: '', responsable: '', texto: '' }
 
@@ -30,17 +45,28 @@ export default function TaskBoard({ miId, notif }) {
   // El personal casi no cambia: se lee una sola vez. Los tickets se vuelven a leer con cada cambio en vivo (sin repetir la consulta del personal).
   const { datos: listaPersonal, cargando: cargandoPersonal, error: errorPersonal } = useCarga(personalTickets, null)
   const { datos: listaTickets, cargando: cargandoTickets, error: errorTickets, recargar } = useCarga(listarTickets, null)
+  // Novedades (comentarios sin leer, asignados sin abrir). Si la migración aún no está aplicada, falla en silencio y el tablero sigue funcionando.
+  const { datos: listaNovedades, recargar: recargarNovedades } = useCarga(misNovedades, null)
+  const novedades = useMemo(() => Object.fromEntries((listaNovedades ?? []).map((n) => [n.ticket_id, n])), [listaNovedades])
+  // Equipos (las áreas con sus cuentas integrantes). Si la migración aún no está aplicada, falla en silencio y no hay equipos.
+  const { datos: listaEquipos, recargar: recargarEquipos } = useCarga(equiposTickets, null)
+  const equipos = useMemo(() => listaEquipos ?? [], [listaEquipos])
+  const misEquipos = useMemo(() => equiposDe(equipos, miId), [equipos, miId])
   const datos = listaTickets && listaPersonal ? { tickets: listaTickets, personal: listaPersonal } : null
   const cargando = cargandoPersonal || cargandoTickets
   const error = errorTickets || errorPersonal
   const [tickets, setTickets] = useState([])
-  const [vista, setVista] = useState('todos')
+  const [vista, setVista] = useState('atencion')
+  const [motivo, setMotivo] = useState('')
+  const [desde, setDesde] = useState(null) // última visita al ticket abierto: lo posterior se marca como nuevo en el detalle
   const [modo, setModo] = useState('tablero') // tablero | calendario
   const [verFiltros, setVerFiltros] = useState(false)
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [abierto, setAbierto] = useState(null)
   const [nuevo, setNuevo] = useState(false)
+  const [verEquipos, setVerEquipos] = useState(false)
   const [campana, setCampana] = useState(false)
+  const [paso, setPaso] = useState(null) // al pasar a «in progress / on hold» sin próximo paso: { id, estado, texto }
   const [aviso, setAviso] = useState('')
   const moviendo = useRef(0) // arrastres en curso: mientras haya uno, un refresco no pisa el movimiento optimista
 
@@ -53,29 +79,35 @@ export default function TaskBoard({ miId, notif }) {
     let t
     const off = suscribirTickets(['tickets'], () => {
       clearTimeout(t)
-      t = setTimeout(recargar, 250)
+      t = setTimeout(() => {
+        recargar()
+        recargarNovedades()
+      }, 250)
     })
     return () => {
       clearTimeout(t)
       off()
     }
-  }, [recargar])
+  }, [recargar, recargarNovedades])
 
   const personal = useMemo(() => listaPersonal ?? [], [listaPersonal])
   const mapa = useMemo(() => Object.fromEntries(personal.map((p) => [p.user_id, p])), [personal])
   const nombre = (id) => mapa[id]?.correo
   const activos = personal.filter((p) => p.activo)
 
-  const visibles = useMemo(() => filtrarTickets(tickets, { vista, ...filtros }, miId), [tickets, vista, filtros, miId])
-  const conteo = (id) => filtrarTickets(tickets, { vista: id }, miId).length
+  const visibles = useMemo(() => filtrarTickets(tickets, { vista, ...filtros, novedades, motivo, equipos: misEquipos }, miId), [tickets, vista, filtros, novedades, motivo, misEquipos, miId])
+  const conteo = (id) => filtrarTickets(tickets, { vista: id, novedades, equipos: misEquipos }, miId).length
+  const resumen = useMemo(() => resumenAtencion(tickets, miId, novedades, undefined, undefined, misEquipos), [tickets, miId, novedades, misEquipos])
+  const hayResumen = MOTIVOS.some((m) => resumen[m.id] > 0)
+  const grupos = useMemo(() => agruparNotificaciones(notif.items), [notif.items])
 
-  const mover = async (id, estado) => {
+  const mover = async (id, estado, proximoPaso = '') => {
     const antes = tickets
-    setTickets((p) => p.map((t) => (t.id === id ? { ...t, estado } : t)))
+    setTickets((p) => p.map((t) => (t.id === id ? { ...t, estado, ...(proximoPaso ? { proximo_paso: proximoPaso } : {}) } : t)))
     moviendo.current++
     setAviso('')
     try {
-      await actualizarTicket(id, { estado })
+      await actualizarTicket(id, { estado, ...(proximoPaso ? { proximo_paso: proximoPaso } : {}) })
     } catch (e) {
       setTickets(antes)
       setAviso(e.message)
@@ -85,10 +117,18 @@ export default function TaskBoard({ miId, notif }) {
     }
   }
 
+  // Al empezar o poner en espera un ticket sin «próximo paso», se pregunta qué sigue (se puede omitir).
+  const pedirMover = (id, estado) => {
+    const t = tickets.find((x) => x.id === id)
+    if ((estado === 'en_proceso' || estado === 'en_espera') && t && !t.proximo_paso) setPaso({ id, estado, texto: '' })
+    else mover(id, estado)
+  }
+
   if (error) return <p className="text-sm text-red-600">Could not load the Task Board: {error}</p>
   if (cargando || !datos) return <p className="py-4 text-sm text-slate-400">Loading…</p>
 
   const ticketAbierto = tickets.find((t) => t.id === abierto)
+  const esAdmin = personal.find((p) => p.user_id === miId)?.rol === 'admin'
   const setF = (k) => (e) => setFiltros((p) => ({ ...p, [k]: e.target.value }))
   const nFiltros = Object.values(filtros).filter(Boolean).length
   const etiquetaFiltro = {
@@ -101,23 +141,47 @@ export default function TaskBoard({ miId, notif }) {
   }
   const chipsFiltros = Object.entries(filtros).filter(([, v]) => v).map(([k, v]) => [k, etiquetaFiltro[k](v)])
 
-  const abrirDesdeNotificacion = async (n) => {
+  // Abrir un ticket lo deja visto y marca como leídos sus avisos; al cerrarlo se vuelve a marcar (por si llegó algo mientras estaba abierto).
+  const abrir = (id) => {
+    const t = tickets.find((x) => x.id === id)
+    const n = novedades[id]
+    setDesde(t && n?.sin_leer > 0 ? n.visto_at ?? t.created_at : null)
+    setAbierto(id)
+    marcarVisto(id).then(recargarNovedades).catch(() => {})
+    const ids = notif.items.filter((x) => x.ticket_id === id && !x.leida).map((x) => x.id)
+    if (ids.length) notif.leer(ids).catch(() => {})
+  }
+  const cerrar = () => {
+    if (abierto) marcarVisto(abierto).then(recargarNovedades).catch(() => {})
+    setAbierto(null)
+    setDesde(null)
+  }
+  const irAMotivo = (id) => {
+    setVista('atencion')
+    setMotivo((m) => (m === id && vista === 'atencion' ? '' : id))
+  }
+  const abrirDesdeNotificacion = async (g) => {
     setCampana(false)
-    if (tickets.some((t) => t.id === n.ticket_id)) setAbierto(n.ticket_id)
-    if (!n.leida) await notif.leer([n.id]).catch(() => {})
+    if (tickets.some((t) => t.id === g.ticket_id)) abrir(g.ticket_id)
+    else if (!g.leida) await notif.leer(g.ids).catch(() => {})
   }
 
   return (
     <div>
       <PageHeader
         title="Task Board"
-        description="Tasks, requests and incidents of the administrative team."
+        description="Who is doing what, and what is next."
         action={
           <div className="relative flex items-center gap-2">
             <button type="button" onClick={() => setCampana((v) => !v)} aria-label={`Notifications (${notif.pendientes} unread)`} aria-expanded={campana} className="relative flex h-10 w-10 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-700 hover:bg-brand-50">
               <Icon name="alert" className="h-5 w-5" />
               {notif.pendientes > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-peach-500 px-1.5 text-center text-xs font-semibold text-brand-900">{notif.pendientes}</span>}
             </button>
+            {esAdmin && (
+              <Button variant="secondary" onClick={() => setVerEquipos(true)}>
+                <Icon name="users" className="h-4 w-4" /> Teams
+              </Button>
+            )}
             <Button onClick={() => setNuevo(true)}>
               <Icon name="plus" className="h-4 w-4" /> New ticket
             </Button>
@@ -132,15 +196,15 @@ export default function TaskBoard({ miId, notif }) {
                   )}
                 </div>
                 <ul className="max-h-72 space-y-1 overflow-y-auto">
-                  {notif.items.map((n) => (
-                    <li key={n.id}>
-                      <button type="button" onClick={() => abrirDesdeNotificacion(n)} className={`w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-slate-50 ${n.leida ? 'text-slate-500' : 'bg-brand-50 font-medium text-brand-900'}`}>
-                        {n.mensaje}
-                        <span className="block text-xs font-normal text-slate-400">{new Date(n.created_at).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' })}</span>
+                  {grupos.map((g) => (
+                    <li key={g.clave}>
+                      <button type="button" onClick={() => abrirDesdeNotificacion(g)} className={`w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-slate-50 ${g.leida ? 'text-slate-500' : 'bg-brand-50 font-medium text-brand-900'}`}>
+                        {textoNotificacion(g, tickets.find((t) => t.id === g.ticket_id), nombre)}
+                        <span className="block text-xs font-normal text-slate-400">{new Date(g.created_at).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' })}</span>
                       </button>
                     </li>
                   ))}
-                  {notif.items.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-400">No notifications.</li>}
+                  {grupos.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-400">No notifications.</li>}
                 </ul>
               </Card>
             )}
@@ -197,20 +261,36 @@ export default function TaskBoard({ miId, notif }) {
         </div>
       )}
 
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Vistas">
-        {VISTAS.map((v) => (
-          <button key={v.id} type="button" role="tab" aria-selected={vista === v.id} onClick={() => setVista(v.id)} className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${vista === v.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-            {v.label}
-            <span className={`rounded-full px-1.5 text-[11px] ${vista === v.id ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500'}`}>{conteo(v.id)}</span>
-          </button>
-        ))}
+      <div className="mb-3">
+        <Tabs
+          etiqueta="Views"
+          activa={vista}
+          onCambiar={(id) => {
+            setVista(id)
+            setMotivo('')
+          }}
+          tabs={VISTAS.map((v) => ({ ...v, conteo: conteo(v.id), alerta: v.id === 'atencion' && conteo(v.id) > 0 }))}
+          mas={VISTAS_MAS}
+        />
       </div>
+
+      {hayResumen && vista === 'atencion' && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" aria-label="What needs your attention">
+          <span className="font-semibold text-slate-500">Filter:</span>
+          {MOTIVOS.filter((m) => resumen[m.id] > 0).map((m) => (
+            <button key={m.id} type="button" onClick={() => irAMotivo(m.id)} aria-pressed={vista === 'atencion' && motivo === m.id} className={`rounded-full px-2.5 py-1 font-semibold transition hover:opacity-80 ${m.color} ${vista === 'atencion' && motivo === m.id ? 'ring-2 ring-brand-400 ring-offset-1' : ''}`}>
+              {m.texto(resumen[m.id])}
+            </button>
+          ))}
+        </div>
+      )}
+
       {aviso && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{aviso}</p>}
 
       {vista === 'archivados' ? (
         <Card className="divide-y divide-slate-100">
           {visibles.map((t) => (
-            <button key={t.id} type="button" onClick={() => setAbierto(t.id)} className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50">
+            <button key={t.id} type="button" onClick={() => abrir(t.id)} className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50">
               <span className="text-sm text-slate-900">
                 <span className="mr-2 text-xs font-semibold text-slate-400">{t.codigo}</span>
                 {t.titulo}
@@ -220,16 +300,26 @@ export default function TaskBoard({ miId, notif }) {
           ))}
           {visibles.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-400">There are no archived tickets.</p>}
         </Card>
+      ) : vista === 'atencion' && visibles.length === 0 && nFiltros === 0 ? (
+        <Card className="px-4 py-10 text-center">
+          <p className="text-base font-semibold text-slate-900">You are all caught up</p>
+          <p className="mt-1 text-sm text-slate-500">No new comments, overdue, due-soon or stalled tickets of yours.</p>
+          <Button className="mt-4" variant="secondary" onClick={() => { setVista('todos'); setMotivo('') }}>
+            See all tickets
+          </Button>
+        </Card>
       ) : modo === 'calendario' ? (
-        <TicketCalendario tickets={visibles} onAbrir={setAbierto} />
+        <TicketCalendario tickets={visibles} onAbrir={abrir} />
       ) : (
-        <TicketTablero tickets={visibles} nombre={nombre} onAbrir={setAbierto} onMover={mover} />
+        <TicketTablero tickets={visibles} nombre={nombre} onAbrir={abrir} onMover={pedirMover} novedades={novedades} />
       )}
 
       {nuevo && (
         <TicketNuevo
           personal={activos}
           miId={miId}
+          equipos={equipos.filter((e) => e.miembros.length > 0)}
+          urgentes={urgentesAbiertos(tickets, miId)}
           onCerrar={() => setNuevo(false)}
           onCreado={() => {
             setNuevo(false)
@@ -237,7 +327,38 @@ export default function TaskBoard({ miId, notif }) {
           }}
         />
       )}
-      {ticketAbierto && <TicketDetalle ticket={ticketAbierto} personal={personal} nombre={nombre} miId={miId} onCerrar={() => setAbierto(null)} onCambio={recargar} />}
+      {verEquipos && esAdmin && <EquiposAdmin equipos={equipos} personal={activos} miId={miId} onCerrar={() => setVerEquipos(false)} onGuardado={recargarEquipos} />}
+      {paso && (
+        <Modal title={paso.estado === 'en_proceso' ? 'Starting this ticket' : 'Putting this ticket on hold'} subtitulo="What happens next, and when?" onClose={() => setPaso(null)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!paso.texto.trim()) return
+              mover(paso.id, paso.estado, paso.texto.trim())
+              setPaso(null)
+            }}
+            className="space-y-4"
+          >
+            <input autoFocus value={paso.texto} onChange={(e) => setPaso((p) => ({ ...p, texto: e.target.value }))} maxLength={200} aria-label="Next step" placeholder={paso.estado === 'en_proceso' ? 'E.g.: Calling the teacher today, answer by Friday' : "E.g.: Waiting for the student's payment"} className={inputClass} />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  mover(paso.id, paso.estado)
+                  setPaso(null)
+                }}
+              >
+                Skip
+              </Button>
+              <Button type="submit" disabled={!paso.texto.trim()}>
+                Save and move
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {ticketAbierto && <TicketDetalle ticket={ticketAbierto} personal={personal} nombre={nombre} miId={miId} equipos={equipos} desde={desde} onCerrar={cerrar} onCambio={recargar} />}
     </div>
   )
 }

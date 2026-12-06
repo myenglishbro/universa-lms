@@ -136,3 +136,77 @@ test('filtrarTickets: la vista docentes solo trae consultas de docentes', () => 
   const lista = [t({ id: '1', origen: 'interno' }), t({ id: '2', origen: 'docente' }), t({ id: '3', origen: 'docente', archivado: true })]
   assert.deepEqual(filtrarTickets(lista, { vista: 'docentes' }, 'u').map((x) => x.id), ['2'])
 })
+
+test('atención: comentarios sin leer, nuevos, vencidos, por vencer y estancados', async () => {
+  const { motivosAtencion, porVencer, resumenAtencion, agruparNotificaciones, textoNotificacion } = await import('./tickets.js')
+  const hoy = '2026-02-10'
+  const ahora = Date.parse('2026-02-10T12:00:00Z')
+  assert.equal(porVencer(t({ fecha_limite: '2026-02-12' }), hoy), true)
+  assert.equal(porVencer(t({ fecha_limite: '2026-02-13' }), hoy), false)
+  assert.equal(porVencer(t({ fecha_limite: '2026-02-09' }), hoy), false)
+  const mio = (o) => t({ responsables: ['yo'], ...o })
+  const m = (tk, nov = {}) => motivosAtencion(tk, 'yo', nov, hoy, ahora)
+  assert.deepEqual(m(mio({ id: 1 })), [])
+  assert.deepEqual(m(mio({ id: 1 }), { 1: { sin_leer: 2, nuevo: false } }), ['comentarios'])
+  assert.deepEqual(m(mio({ id: 1 }), { 1: { sin_leer: 0, nuevo: true } }), ['nuevos'])
+  assert.deepEqual(m(mio({ id: 1, fecha_limite: '2026-02-01' })), ['vencidos'])
+  assert.deepEqual(m(mio({ id: 1, fecha_limite: '2026-02-11' })), ['porVencer'])
+  assert.deepEqual(m(mio({ id: 1, estado: 'en_proceso', updated_at: '2026-02-01T00:00:00Z' })), ['estancados'])
+  // Ajeno: solo cuenta si participo y hay comentarios nuevos.
+  assert.deepEqual(m(t({ id: 2, fecha_limite: '2026-02-01' })), [])
+  assert.deepEqual(m(t({ id: 2 }), { 2: { sin_leer: 1, nuevo: false } }), ['comentarios'])
+  assert.deepEqual(m(mio({ id: 3, archivado: true }), { 3: { sin_leer: 1, nuevo: true } }), [])
+  const r = resumenAtencion([mio({ id: 1, fecha_limite: '2026-02-01' }), mio({ id: 4 })], 'yo', { 4: { sin_leer: 3, nuevo: true } }, hoy, ahora)
+  assert.deepEqual(r, { comentarios: 1, nuevos: 1, vencidos: 1, porVencer: 0, estancados: 0 })
+  const lista = [mio({ id: 1 }), mio({ id: 2, fecha_limite: '2026-02-01' }), mio({ id: 4 })]
+  const ids = filtrarTickets(lista, { vista: 'atencion', novedades: { 4: { sin_leer: 1 } } }, 'yo', hoy, ahora).map((x) => x.id)
+  assert.deepEqual(ids, [2, 4])
+  assert.deepEqual(filtrarTickets(lista, { vista: 'atencion', motivo: 'vencidos', novedades: { 4: { sin_leer: 1 } } }, 'yo', hoy, ahora).map((x) => x.id), [2])
+
+  const items = [
+    { id: 'a', tipo: 'comentario', ticket_id: 1, leida: false, created_at: '3', mensaje: 'x', creado_por: 'u' },
+    { id: 'b', tipo: 'comentario', ticket_id: 1, leida: false, created_at: '2', mensaje: 'x', creado_por: 'u' },
+    { id: 'c', tipo: 'asignado', ticket_id: 1, leida: false, created_at: '1', mensaje: 'Te asignaron', creado_por: 'u' },
+    { id: 'd', tipo: 'comentario', ticket_id: 1, leida: true, created_at: '0', mensaje: 'x', creado_por: 'u' },
+  ]
+  const g = agruparNotificaciones(items)
+  assert.deepEqual(g.map((x) => [x.ids.join(), x.cantidad]), [['a,b', 2], ['c', 1], ['d', 1]])
+  const tk = { codigo: 'TK-1', titulo: 'Algo', estado: 'en_proceso' }
+  const nombre = () => 'ana@x.com'
+  assert.equal(textoNotificacion(g[0], tk, nombre), '2 new comments on TK-1: Algo')
+  assert.equal(textoNotificacion(g[2], tk, nombre), 'ana commented on TK-1: Algo')
+  assert.equal(textoNotificacion(g[1], tk, nombre), 'Te asignaron')
+  assert.equal(textoNotificacion(g[0], undefined, nombre), 'x')
+})
+
+test('urgencia con criterio: tope de urgentes abiertos, impactos y «hace cuánto»', async () => {
+  const { urgentesAbiertos, MAX_URGENTES, IMPACTOS, haceCuanto, sumarDias } = await import('./tickets.js')
+  const u = (o) => t({ prioridad: 'urgente', creado_por: 'yo', ...o })
+  const lista = [u({ id: 1 }), u({ id: 2, estado: 'realizado' }), u({ id: 3, archivado: true }), u({ id: 4, origen: 'docente' }), u({ id: 5, creado_por: 'otro' }), t({ id: 6, creado_por: 'yo' }), u({ id: 7 })]
+  assert.equal(urgentesAbiertos(lista, 'yo'), 2)
+  assert.equal(MAX_URGENTES, 3)
+  assert.deepEqual(IMPACTOS.map((i) => i.value), ['urgente', 'alta', 'media', 'baja'])
+  assert.equal(sumarDias('2026-02-28', 2), '2026-03-02')
+  const ahora = Date.parse('2026-02-10T12:00:00Z')
+  assert.equal(haceCuanto('2026-02-10T11:59:00Z', ahora), 'just now')
+  assert.equal(haceCuanto('2026-02-10T11:30:00Z', ahora), '30 min ago')
+  assert.equal(haceCuanto('2026-02-10T07:00:00Z', ahora), '5 h ago')
+  assert.equal(haceCuanto('2026-02-09T10:00:00Z', ahora), 'yesterday')
+  assert.equal(haceCuanto('2026-02-05T10:00:00Z', ahora), '5 days ago')
+})
+
+test('equipos: un ticket del equipo es mío si soy integrante; cuenta en mis vistas y en «atención»', async () => {
+  const { esMio, equiposDe, motivosAtencion } = await import('./tickets.js')
+  const lista = [{ area: 'soporte', personas: ['Geraldine', 'Yoland'], miembros: ['yo', 'otra'] }, { area: 'finanzas', personas: [], miembros: ['otra'] }]
+  assert.deepEqual(equiposDe(lista, 'yo'), ['soporte'])
+  assert.deepEqual(equiposDe(null, 'yo'), [])
+  const eq = t({ id: 1, equipo: 'soporte' })
+  assert.equal(esMio(eq, 'yo', ['soporte']), true)
+  assert.equal(esMio(eq, 'yo', []), false)
+  assert.equal(esMio(t({ id: 2, responsables: ['yo'] }), 'yo', []), true)
+  assert.deepEqual(filtrarTickets([eq, t({ id: 3 })], { vista: 'mios', equipos: ['soporte'] }, 'yo').map((x) => x.id), [1])
+  const hoy = '2026-02-10'
+  const ahora = Date.parse('2026-02-10T12:00:00Z')
+  assert.deepEqual(motivosAtencion(t({ id: 1, equipo: 'soporte', fecha_limite: '2026-02-01' }), 'yo', { 1: { sin_leer: 0, nuevo: true } }, hoy, ahora, ['soporte']), ['nuevos', 'vencidos'])
+  assert.deepEqual(motivosAtencion(t({ id: 1, equipo: 'soporte', fecha_limite: '2026-02-01' }), 'yo', {}, hoy, ahora, []), [])
+})

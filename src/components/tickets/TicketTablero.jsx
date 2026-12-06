@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { useState } from 'react'
 import Icon from '../ui/Icon'
-import { ESTADOS, ESTILO_ESTADO, areaDe, colorAvatar, diasSinMovimiento, estancado, etiquetaTipo, hoyLima, nombreCorto, ordenarTickets, progresoChecklist, responsablesDe, vencido } from '../../lib/tickets'
+import { ESTADOS, ESTILO_ESTADO, areaDe, colorAvatar, diasSinMovimiento, estancado, hoyLima, nombreCorto, ordenarTickets, progresoChecklist, responsablesDe, vencido } from '../../lib/tickets'
 
 const formatoFecha = (f) => new Date(`${f}T00:00:00`).toLocaleDateString('en-US', { day: '2-digit', month: 'short' })
 
@@ -46,7 +46,7 @@ function Responsables({ ids, nombre }) {
   )
 }
 
-// Tarjeta ligera: un icono de color por área, el título y poco más. Sin bordes pesados ni líneas internas: lo importante se lee de un vistazo.
+// Tarjeta ligera: el título manda; debajo, qué sigue y quién lo tiene. Solo lo urgente y lo atrasado llaman la atención con color.
 function Anillo({ hechos, total, completo }) {
   const r = 6.5
   const c = 2 * Math.PI * r
@@ -63,69 +63,88 @@ function Anillo({ hechos, total, completo }) {
   )
 }
 
-function Tarjeta({ ticket, nombre, flotante = false, posicion = 0, onCompletar, indice = 0 }) {
+function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, novedad }) {
+  const sinLeer = novedad?.sin_leer ?? 0
+  const nuevo = Boolean(novedad?.nuevo)
   const atrasado = vencido(ticket)
   const hoyEs = ticket.fecha_limite === hoyLima() && ticket.estado !== 'realizado'
   const hecho = ticket.estado === 'realizado'
   const lista = progresoChecklist(ticket)
   const parado = estancado(ticket)
   const area = areaDe(ticket.area)
+  const urgente = ticket.prioridad === 'urgente' && !hecho
+  const alta = ticket.prioridad === 'alta' && !hecho
   const [listo, setListo] = useState(false)
   return (
     <div
       style={flotante ? undefined : { animationDelay: `${Math.min(indice, 8) * 30}ms` }}
-      className={`group relative w-full rounded-2xl bg-white p-3.5 text-left transition duration-200 ${
+      className={`group relative w-full overflow-hidden rounded-2xl bg-white p-3.5 text-left transition duration-200 ${
         flotante
           ? 'rotate-2 scale-105 shadow-2xl ring-2 ring-brand-300'
           : 'tk-in shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)] hover:ring-slate-900/10 active:scale-[0.985]'
       } ${hecho ? 'opacity-60' : ''}`}
     >
-      <div className="flex items-start gap-3">
-        <span
-          title={area ? area.label : 'No area'}
-          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 ${area ? area.chip : 'bg-slate-50 text-slate-300 ring-slate-200'}`}
-        >
-          <Icon name={area ? area.icono : 'inbox'} className="h-[18px] w-[18px]" />
+      {(urgente || alta) && <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${urgente ? 'bg-rose-500' : 'bg-peach-500'}`} />}
+      {(sinLeer > 0 || nuevo) && !flotante && (
+        <span className="absolute right-3 top-3 flex h-2.5 w-2.5" title={nuevo ? 'New for you: you have not opened it yet' : `${sinLeer} unread comment(s)`}>
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand-600" />
         </span>
-        <div className="min-w-0 flex-1 pr-6">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            <span className="truncate">{area ? area.label : 'No area'}</span>
-            {ticket.origen === 'docente' && <span className="rounded-full bg-brand-100 px-1.5 py-px text-[10px] normal-case tracking-normal text-brand-700" title={ticket.docente_nombre ? `Question from ${ticket.docente_nombre}` : 'Teacher question'}>Teacher</span>}
-            {ticket.prioridad === 'urgente' && <span className="rounded-full bg-rose-600 px-1.5 py-px text-[10px] normal-case tracking-normal text-white">Urgent</span>}
-            {ticket.prioridad === 'alta' && <span className="rounded-full bg-peach-100 px-1.5 py-px text-[10px] normal-case tracking-normal text-peach-700">High</span>}
-          </p>
-          <p className={`mt-0.5 line-clamp-3 text-[14px] font-semibold leading-snug text-slate-900 ${hecho ? 'line-through decoration-slate-300' : ''}`}>{ticket.titulo}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
-            {posicion > 0 && <span className="rounded bg-slate-100 px-1 font-bold text-slate-500" title="Position in the queue: 1 is the next one to attend">#{posicion}</span>}
-            <span className="truncate">
-              {ticket.codigo} · {etiquetaTipo(ticket.tipo)}
-            </span>
-            {parado && <span className="shrink-0 text-peach-700" title="No activity on this ticket">· stalled {diasSinMovimiento(ticket)}d</span>}
-          </p>
-        </div>
-      </div>
+      )}
 
-      {(responsablesDe(ticket).length > 0 || ticket.n_comentarios > 0 || lista.total > 0 || ticket.fecha_limite) && (
-        <div className="mt-3 flex items-center justify-between gap-2 pl-12">
-          <Responsables ids={responsablesDe(ticket)} nombre={nombre} />
-          <span className="flex shrink-0 items-center gap-2.5 text-[11px] text-slate-400">
-            {lista.total > 0 && <Anillo hechos={lista.hechos} total={lista.total} completo={lista.completo} />}
-            {ticket.n_comentarios > 0 && (
+      <p className={`line-clamp-3 pr-5 text-[14px] font-semibold leading-snug text-slate-900 ${hecho ? 'line-through decoration-slate-300' : ''}`}>{ticket.titulo}</p>
+
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+        <span className="font-semibold">{ticket.codigo}</span>
+        {area && (
+          <span className="inline-flex items-center gap-1" title={area.label}>
+            <span className={`h-1.5 w-1.5 rounded-full ${area.punto}`} /> {area.label}
+          </span>
+        )}
+        {nuevo && <span className="rounded-full bg-brand-600 px-1.5 py-px font-semibold text-white">New</span>}
+        {urgente && <span className="rounded-full bg-rose-600 px-1.5 py-px font-semibold text-white">Urgent</span>}
+        {alta && <span className="rounded-full bg-peach-100 px-1.5 py-px font-semibold text-peach-700">High</span>}
+        {ticket.origen === 'docente' && <span className="rounded-full bg-brand-100 px-1.5 py-px font-semibold text-brand-700" title={ticket.docente_nombre ? `Question from ${ticket.docente_nombre}` : 'Teacher question'}>Teacher</span>}
+        {parado && <span className="font-medium text-peach-700" title="No activity on this ticket">Stalled {diasSinMovimiento(ticket)}d</span>}
+      </p>
+
+      {urgente && ticket.motivo_urgencia && <p className="mt-2 line-clamp-2 text-xs font-medium text-rose-700">{ticket.motivo_urgencia}</p>}
+      {ticket.proximo_paso && !hecho && (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-600" title="Next step">
+          <Icon name="play" className="mt-0.5 h-3 w-3 shrink-0 text-brand-500" />
+          <span className="line-clamp-2">{ticket.proximo_paso}</span>
+        </p>
+      )}
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
+          {ticket.equipo && areaDe(ticket.equipo) && (
+            <span className="inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700" title={`${areaDe(ticket.equipo).label} team${ticket.tomado_por ? ` · taken by ${ticket.tomado_por}` : ''}`}>
+              <Icon name={areaDe(ticket.equipo).icono} className="h-3 w-3 shrink-0" />
+              <span className="truncate">{ticket.tomado_por ?? `${areaDe(ticket.equipo).label} team`}</span>
+            </span>
+          )}
+          {responsablesDe(ticket).length > 0 ? <Responsables ids={responsablesDe(ticket)} nombre={nombre} /> : !ticket.equipo && <Responsable id={null} nombre={nombre} />}
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-[11px] text-slate-400">
+          {lista.total > 0 && <Anillo hechos={lista.hechos} total={lista.total} completo={lista.completo} />}
+          {ticket.n_comentarios > 0 &&
+            (sinLeer > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-0.5 font-semibold text-white" title={`${sinLeer} unread of ${ticket.n_comentarios} comments`}>
+                <Icon name="doc" className="h-3 w-3" /> {sinLeer} new
+              </span>
+            ) : (
               <span className="inline-flex items-center gap-0.5" title={`${ticket.n_comentarios} comments`}>
                 <Icon name="doc" className="h-3.5 w-3.5" /> {ticket.n_comentarios}
               </span>
-            )}
-            {ticket.fecha_limite && (
-              <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 ${atrasado ? 'bg-rose-50 font-semibold text-rose-700' : hoyEs ? 'bg-peach-50 font-semibold text-peach-700' : ''}`}>
-                <Icon name={atrasado ? 'alert' : 'calendar'} className="h-3 w-3" /> {formatoFecha(ticket.fecha_limite)}
-              </span>
-            )}
-          </span>
-        </div>
-      )}
-      {responsablesDe(ticket).length === 0 && !flotante && (
-        <p className="mt-2 pl-12 text-[11px] font-medium text-peach-700">Unassigned</p>
-      )}
+            ))}
+          {ticket.fecha_limite && (
+            <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 ${atrasado ? 'bg-rose-50 font-semibold text-rose-700' : hoyEs ? 'bg-peach-50 font-semibold text-peach-700' : ''}`}>
+              <Icon name={atrasado ? 'alert' : 'calendar'} className="h-3 w-3" /> {formatoFecha(ticket.fecha_limite)}
+            </span>
+          )}
+        </span>
+      </div>
 
       {onCompletar && !flotante && (
         <button
@@ -141,7 +160,7 @@ function Tarjeta({ ticket, nombre, flotante = false, posicion = 0, onCompletar, 
             setListo(true)
             setTimeout(() => onCompletar(ticket.id, hecho ? 'pendiente' : 'realizado'), 220)
           }}
-          className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border text-slate-300 opacity-0 transition duration-200 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-emerald-400 group-hover:opacity-100 ${listo ? 'tk-pop border-emerald-500 bg-emerald-500 text-white opacity-100' : 'border-slate-200 bg-white'}`}
+          className={`absolute right-2.5 top-8 flex h-7 w-7 items-center justify-center rounded-full border text-slate-300 opacity-0 transition duration-200 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-emerald-400 group-hover:opacity-100 ${listo ? 'tk-pop border-emerald-500 bg-emerald-500 text-white opacity-100' : 'border-slate-200 bg-white'}`}
         >
           <Icon name={hecho ? 'back' : 'check'} className="h-4 w-4" />
         </button>
@@ -150,7 +169,7 @@ function Tarjeta({ ticket, nombre, flotante = false, posicion = 0, onCompletar, 
   )
 }
 
-function TarjetaArrastrable({ ticket, nombre, onAbrir, posicion, onCompletar, indice }) {
+function TarjetaArrastrable({ ticket, nombre, onAbrir, onCompletar, indice, novedad }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: ticket.id })
   return (
     <div
@@ -164,7 +183,7 @@ function TarjetaArrastrable({ ticket, nombre, onAbrir, posicion, onCompletar, in
       onKeyDown={(e) => e.key === 'Enter' && onAbrir(ticket.id)}
       className={`cursor-grab touch-manipulation rounded-2xl transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:cursor-grabbing ${isDragging ? 'opacity-30' : ''}`}
     >
-      <Tarjeta ticket={ticket} nombre={nombre} posicion={posicion} onCompletar={onCompletar} indice={indice} />
+      <Tarjeta ticket={ticket} nombre={nombre} onCompletar={onCompletar} indice={indice} novedad={novedad} />
     </div>
   )
 }
@@ -174,7 +193,7 @@ const INICIAL = { realizado: 5 }
 const LOTE = 10
 const INICIAL_POR_DEFECTO = 8
 
-function Columna({ estado, tickets, nombre, onAbrir, onCompletar, arrastrando, visibleEnMovil }) {
+function Columna({ estado, tickets, nombre, onAbrir, onCompletar, arrastrando, visibleEnMovil, novedades }) {
   const { setNodeRef, isOver } = useDroppable({ id: estado.value })
   const e = ESTILO_ESTADO[estado.value]
   const [limite, setLimite] = useState(INICIAL[estado.value] ?? INICIAL_POR_DEFECTO)
@@ -200,7 +219,7 @@ function Columna({ estado, tickets, nombre, onAbrir, onCompletar, arrastrando, v
         }`}
       >
         {mostrados.map((t, i) => (
-          <TarjetaArrastrable key={t.id} ticket={t} nombre={nombre} onAbrir={onAbrir} onCompletar={onCompletar} indice={i} posicion={estado.value === 'realizado' ? 0 : i + 1} />
+          <TarjetaArrastrable key={t.id} ticket={t} nombre={nombre} onAbrir={onAbrir} onCompletar={onCompletar} indice={i} novedad={novedades[t.id]} />
         ))}
         {tickets.length === 0 && (
           <p className="rounded-2xl border border-dashed border-slate-300/80 px-2 py-8 text-center text-xs text-slate-400">{arrastrando ? `Drop here to move to “${estado.label}”` : 'Nothing here'}</p>
@@ -218,7 +237,7 @@ function Columna({ estado, tickets, nombre, onAbrir, onCompletar, arrastrando, v
 const masRecientePrimero = (a, b) => b.updated_at.localeCompare(a.updated_at)
 
 // Tablero Kanban. Arrastrar una tarjeta a otra columna cambia su estado (`onMover(id, estado)`); un clic abre el detalle.
-export default function TicketTablero({ tickets, nombre, onAbrir, onMover }) {
+export default function TicketTablero({ tickets, nombre, onAbrir, onMover, novedades = {} }) {
   const [activo, setActivo] = useState(null)
   const [movil, setMovil] = useState('pendiente') // en celular se ve una columna a la vez
   // Ratón: arrastra tras mover 6 px (un clic abre el detalle). Táctil: mantener pulsado un instante, para poder desplazar la pantalla.
@@ -259,6 +278,7 @@ export default function TicketTablero({ tickets, nombre, onAbrir, onMover }) {
             onCompletar={onMover}
             arrastrando={Boolean(activo)}
             visibleEnMovil={movil === e.value}
+            novedades={novedades}
           />
         ))}
       </div>
