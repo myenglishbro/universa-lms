@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtMinutos } from '../../lib/horasDocentes'
+import { fmtMinutos, sinTerminar } from '../../lib/horasDocentes'
 import { formatFecha } from '../../lib/salones'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -17,6 +17,7 @@ function Revisar({ fila, onClose, onGuardar }) {
   const n = Number(minutos)
   const valido = Number.isInteger(n) && n >= 1 && n <= fila.minutos
   const hayMotivo = motivo.trim().length >= 3
+  const anticipada = sinTerminar(fila.fecha, fila.hora_inicio, fila.minutos)
   const ejecutar = async (decision) => {
     setGuardando(true)
     setFalla('')
@@ -37,6 +38,7 @@ function Revisar({ fila, onClose, onGuardar }) {
         </p>
         <Field label="Minutes to approve" type="number" min={1} max={fila.minutos} value={minutos} onChange={(e) => setMinutos(e.target.value)} />
         <Field label="Reason" hint="Required to reject or to approve fewer minutes. The teacher can read it." value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />
+        {anticipada && <p className="text-sm text-slate-600">This activity has not finished yet. You can approve it after it ends.</p>}
         {falla && (
           <p role="alert" className="text-sm text-rose-700">
             {falla}
@@ -52,7 +54,7 @@ function Revisar({ fila, onClose, onGuardar }) {
                 Back to pending
               </Button>
             )}
-            <Button type="button" onClick={() => ejecutar('aprobada')} disabled={guardando || !valido || (n < fila.minutos && !hayMotivo)}>
+            <Button type="button" onClick={() => ejecutar('aprobada')} disabled={guardando || anticipada || !valido || (n < fila.minutos && !hayMotivo)}>
               {guardando ? 'Saving…' : 'Approve'}
             </Button>
           </div>

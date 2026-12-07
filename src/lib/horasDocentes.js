@@ -29,6 +29,9 @@ export const etiquetaPeriodo = (p) => `${corta(p.desde, { month: 'short', day: '
 
 export const hoyLima = () => new Date().toLocaleDateString('en-CA', { timeZone: ZONA })
 
+// ¿La actividad aún no termina? Lima es UTC−5 todo el año.
+export const sinTerminar = (fecha, hora, minutos) => new Date(`${fecha}T${hora}-05:00`).getTime() + minutos * 60000 > Date.now()
+
 // 150 → «2 h 30 min»; 120 → «2 h»; 45 → «45 min».
 export function fmtMinutos(min) {
   const m = Math.max(0, Math.round(Number(min) || 0))
