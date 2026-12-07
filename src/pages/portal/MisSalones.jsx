@@ -47,7 +47,7 @@ export default function MisSalones({ servicio = servicioReal }) {
       )}
       {salones.cargando ? (
         <p className="py-10 text-center text-sm text-slate-500">Loading your classrooms…</p>
-      ) : salones.datos.length === 0 ? (
+      ) : salones.datos.length === 0 && clases.datos.length === 0 ? (
         !salones.error && (
           <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-12 text-center text-sm text-slate-500">
             You have no classrooms assigned yet. Administration can assign you one from classroom management.

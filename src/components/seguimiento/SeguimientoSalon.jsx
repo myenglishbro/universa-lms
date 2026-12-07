@@ -7,6 +7,7 @@ import { REGISTRO } from '../../lib/asistencia'
 import { formatFecha } from '../../lib/salones'
 import * as asistenciaReal from '../../services/asistencia'
 import * as portalReal from '../../services/portal'
+import AsignarReemplazo from './AsignarReemplazo'
 import MarcaDocente from './MarcaDocente'
 import ProgresoSalon from './ProgresoSalon'
 import RegistroClase from './RegistroClase'
@@ -24,7 +25,7 @@ const FILTROS = [
 
 // Clases del calendario con su estado de registro, avance por sesiones y resumen por estudiante.
 // Lo usan el docente asignado (portal) y la administración (detalle del salón): mismas funciones, mismas reglas.
-export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, portal = portalReal, onCambio, puedeMarcar = false, compacto = false }) {
+export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, portal = portalReal, onCambio, puedeMarcar = false, puedeAsignar = false, compacto = false }) {
   const cargarClases = useCallback(() => servicio.clasesDelSalon(salonId), [servicio, salonId])
   const cargarProgreso = useCallback(() => servicio.progresoDelSalon(salonId), [servicio, salonId])
   const cargarResumen = useCallback(() => servicio.resumenDelSalon(salonId), [servicio, salonId])
@@ -38,6 +39,12 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
   const pagadas = useCarga(cargarPagadas, null)
   const clasesPagadas = new Set((pagadas.datos ?? []).map((p) => p.sesion_id))
   const marcaPorSesion = new Map((marcas.datos ?? []).map((m) => [m.sesion_id, m]))
+  const cargarReemplazos = useCallback(() => (servicio.reemplazosDelSalon ? servicio.reemplazosDelSalon(salonId).catch(() => null) : Promise.resolve(null)), [servicio, salonId])
+  const reemplazos = useCarga(cargarReemplazos, null)
+  const reemplazoPorSesion = new Map((reemplazos.datos?.filas ?? []).map((r) => [r.sesion_id, r]))
+  // Con suplente, solo él o ella marca; sin suplente, solo el docente del salón.
+  const marcaYo = (rep) => puedeMarcar && (!reemplazos.datos || (rep ? rep.docente_id === reemplazos.datos.yo : reemplazos.datos.titular))
+  const [reemplazando, setReemplazando] = useState(null)
   const conGrabacion = new Set(grabaciones.datos ?? [])
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
   const sinGrabacion = (c) => grabaciones.datos != null && c.fecha < hoy && !conGrabacion.has(c.sesion_id)
@@ -48,7 +55,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
   const [filtro, setFiltro] = useState(null) // null = elegir solo: «To do» si hay algo por hacer; si no, «Upcoming»
   const [mostrar, setMostrar] = useState(POR_PAGINA)
 
-  const recargarTodo = () => Promise.all([clases.recargar(), progreso.recargar(), resumen.recargar(), grabaciones.recargar(), marcas.recargar(), pagadas.recargar(), onCambio?.()])
+  const recargarTodo = () => Promise.all([clases.recargar(), progreso.recargar(), resumen.recargar(), grabaciones.recargar(), marcas.recargar(), pagadas.recargar(), reemplazos.recargar(), onCambio?.()])
   const pendientes = clases.datos.filter((c) => c.estado_registro === 'pendiente').length
 
   const grupos = useMemo(
@@ -150,6 +157,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                       <Badge color={r.color}>{r.label}</Badge>
                       {sinGrabacion(c) && <Badge color="peach">No recording</Badge>}
                       {c.tipo === 'recuperacion' && <Badge color="slate">Make-up</Badge>}
+                      {reemplazoPorSesion.has(c.sesion_id) && <Badge color="slate">Substitute: {reemplazoPorSesion.get(c.sesion_id).docente}</Badge>}
                     </p>
                     {c.estado_registro === 'registrada' ? (
                       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
@@ -163,9 +171,14 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                       urgente && <p className="mt-1 text-xs text-slate-500">Already held: record attendance and the topic.</p>
                     )}
                     {marcas.datos !== null && (
-                      <MarcaDocente clase={c} marca={marcaPorSesion.get(c.sesion_id) ?? null} pagada={clasesPagadas.has(c.sesion_id)} hoy={hoy} puedeMarcar={puedeMarcar} servicio={servicio} onCambio={marcas.recargar} />
+                      <MarcaDocente clase={c} marca={marcaPorSesion.get(c.sesion_id) ?? null} pagada={clasesPagadas.has(c.sesion_id)} hoy={hoy} puedeMarcar={marcaYo(reemplazoPorSesion.get(c.sesion_id))} servicio={servicio} onCambio={marcas.recargar} />
                     )}
                   </div>
+                  {puedeAsignar && reemplazos.datos && !marcaPorSesion.has(c.sesion_id) && !clasesPagadas.has(c.sesion_id) && (
+                    <Button variant="ghost" className="px-3 py-1.5 text-xs" onClick={() => setReemplazando(c)}>
+                      {reemplazoPorSesion.has(c.sesion_id) ? 'Change substitute' : 'Assign substitute'}
+                    </Button>
+                  )}
                   {c.estado_registro !== 'proxima' && (
                     <Button variant={urgente ? 'primary' : 'secondary'} className="px-3 py-1.5 text-xs" onClick={() => setAbierta(c)}>
                       {urgente ? 'Record class' : 'View / edit'}
@@ -226,6 +239,17 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
           </div>
         )}
       </Card>
+      )}
+
+      {reemplazando && (
+        <AsignarReemplazo
+          clase={reemplazando}
+          actual={reemplazoPorSesion.get(reemplazando.sesion_id)}
+          docentes={reemplazos.datos.docentes}
+          servicio={servicio}
+          onClose={() => setReemplazando(null)}
+          onGuardado={recargarTodo}
+        />
       )}
 
       {abierta && (

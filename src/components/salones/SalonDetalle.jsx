@@ -221,7 +221,7 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
                 ))}
               </div>
             )}
-            {subclases === 'calendario' ? <CalendarioSalon salon={salon} puedeEditar={puedeEditar} onCambio={onRecargar} /> : <SeguimientoSalon key={salon.id} salonId={salon.id} onCambio={onRecargar} />}
+            {subclases === 'calendario' ? <CalendarioSalon salon={salon} puedeEditar={puedeEditar} onCambio={onRecargar} /> : <SeguimientoSalon key={salon.id} salonId={salon.id} puedeAsignar={puedeEditar} onCambio={onRecargar} />}
           </>
         )}
 

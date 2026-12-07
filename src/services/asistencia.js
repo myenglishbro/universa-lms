@@ -29,6 +29,10 @@ export const resumenDelAlumno = (alumnoId) => rpc('asistencia_resumen_alumno', {
 export const marcasDelSalon = (salonId) => rpc('marcas_salon', { p_salon: salonId })
 // Clases del salón que ya se pagaron al docente (se muestran como «Paid» en el calendario).
 export const clasesPagadasDelSalon = (salonId) => rpc('clases_pagadas_salon', { p_salon: salonId })
+// Reemplazos: { yo, titular, docentes (solo administración), filas }.
+export const reemplazosDelSalon = (salonId) => rpc('reemplazos_salon', { p_salon: salonId })
+export const asignarReemplazo = (sesionId, docenteId, hasta, nota) => rpc('asignar_reemplazo', { p_sesion: sesionId, p_docente: docenteId, p_hasta: hasta, p_nota: nota || null })
+export const quitarReemplazo = (sesionId) => rpc('quitar_reemplazo', { p_sesion: sesionId })
 export const marcarEntrada = (sesionId) => rpc('marcar_entrada', { p_sesion: sesionId })
 export const marcarSalida = (sesionId) => rpc('marcar_salida', { p_sesion: sesionId })
 export const zoomClase = () => rpc('zoom_clase')
