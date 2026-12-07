@@ -17,6 +17,22 @@ export default function AgregarAdicional({ docentes, servicio, onClose, onGuarda
   const anticipada = Boolean(form.fecha && form.hora) && sinTerminar(form.fecha, form.hora, minutos)
   const campo = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) })
   const activos = docentes.filter((d) => d.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre))
+  // Categoría nueva (null = formulario cerrado).
+  const [nueva, setNueva] = useState(null)
+  const crear = async () => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      const id = await servicio.crearTipoAdicional(nueva.nombre, Number(nueva.precio))
+      await tipos.recargar()
+      setForm((f) => ({ ...f, tipo: id }))
+      setNueva(null)
+    } catch (err) {
+      setFalla(err.message)
+    }
+    setGuardando(false)
+  }
+  const campoNueva = (k) => ({ value: nueva[k], onChange: (e) => setNueva({ ...nueva, [k]: e.target.value }), onKeyDown: (e) => e.key === 'Enter' && e.preventDefault() })
   const enviar = async (e) => {
     e.preventDefault()
     setGuardando(true)
@@ -35,6 +51,26 @@ export default function AgregarAdicional({ docentes, servicio, onClose, onGuarda
       <form onSubmit={enviar} className="space-y-4">
         <Field label="Teacher" required options={[{ value: '', label: 'Choose a teacher…' }, ...activos.map((d) => ({ value: d.id, label: d.nombre }))]} {...campo('docente')} />
         <Field label="Activity" options={tipos.datos.map((t) => ({ value: t.id, label: t.nombre }))} {...campo('tipo')} />
+        {nueva ? (
+          <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+            <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+              <Field label="Category name" maxLength={60} placeholder="Work meeting" autoFocus {...campoNueva('nombre')} />
+              <Field label="Rate per hour (S/)" type="number" min={0} max={999} step="0.01" {...campoNueva('precio')} />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setNueva(null)}>
+                Cancel category
+              </Button>
+              <Button type="button" variant="secondary" onClick={crear} disabled={guardando || nueva.nombre.trim().length < 3 || nueva.precio === ''}>
+                Save category
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button type="button" variant="ghost" className="px-3 py-1 text-xs" onClick={() => setNueva({ nombre: '', precio: '13' })}>
+            + New category
+          </Button>
+        )}
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Date" type="date" required {...campo('fecha')} />
           <Field label="Start time" type="time" required {...campo('hora')} />
@@ -55,7 +91,7 @@ export default function AgregarAdicional({ docentes, servicio, onClose, onGuarda
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={guardando || !tipo}>
+          <Button type="submit" disabled={guardando || !tipo || Boolean(nueva)}>
             {guardando ? 'Saving…' : 'Add hours'}
           </Button>
         </div>

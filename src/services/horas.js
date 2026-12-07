@@ -29,5 +29,6 @@ export const registrarHoraAdicional = ({ tipo, fecha, hora, minutos, descripcion
 export const eliminarHoraAdicional = (id) => rpc('eliminar_hora_adicional', { p_id: id })
 export const revisarHoraAdicional = (id, decision, minutos, motivo) => rpc('revisar_hora_adicional', { p_id: id, p_decision: decision, p_minutos: minutos ?? null, p_motivo: motivo || null })
 export const tiposAdicionales = () => rpc('tipos_adicionales_lista')
+export const crearTipoAdicional = (nombre, precio) => rpc('crear_tipo_adicional', { p_nombre: nombre, p_precio: precio })
 export const agregarHoraAdicionalAdmin = ({ docente, tipo, fecha, hora, minutos, descripcion }) => rpc('agregar_hora_adicional_admin', { p_docente: docente, p_tipo: tipo, p_fecha: fecha, p_hora: hora, p_minutos: minutos, p_descripcion: descripcion })
 export const asignarDocenteClases = (salonId, docenteId, hasta) => rpc('asignar_docente_clases', { p_salon: salonId, p_docente: docenteId, p_hasta: hasta })
