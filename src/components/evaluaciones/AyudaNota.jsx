@@ -1,4 +1,5 @@
 import Ayuda, { Paso } from '../ui/Ayuda'
+import TutorialSpark from './TutorialSpark'
 
 // Guía corta para el docente según el componente que está calificando. Los textos se cambian solo aquí.
 const GUIAS = {
@@ -31,16 +32,26 @@ const GUIAS = {
   ],
 }
 
+// En el Formative el tutorial va junto al campo «SPARK Homework».
+const TUTORIAL = { test: 'test', spark: 'tarea' }
+
 export default function AyudaNota({ tipo }) {
   const pasos = GUIAS[tipo]
   if (!pasos) return null
   return (
-    <Ayuda key={tipo} id={`nota-${tipo}`} titulo="How to grade this">
-      {pasos.map((texto, i) => (
-        <Paso key={i} n={i + 1}>
-          {texto}
-        </Paso>
-      ))}
-    </Ayuda>
+    <div>
+      {TUTORIAL[tipo] && (
+        <p className="mb-2">
+          <TutorialSpark tipo={TUTORIAL[tipo]} />
+        </p>
+      )}
+      <Ayuda key={tipo} id={`nota-${tipo}`} titulo="How to grade this">
+        {pasos.map((texto, i) => (
+          <Paso key={i} n={i + 1}>
+            {texto}
+          </Paso>
+        ))}
+      </Ayuda>
+    </div>
   )
 }

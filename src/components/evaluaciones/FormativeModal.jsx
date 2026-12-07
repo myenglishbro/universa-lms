@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import Badge from '../ui/Badge'
 import Modal from '../ui/Modal'
 import useCarga from '../../hooks/useCarga'
+import TutorialSpark from './TutorialSpark'
 import { ELEMENTOS, descriptorSpark, leerSpark, nota2 } from '../../lib/formativeBanco'
 import { formativeDeAlumno, guardarFormativeManual } from '../../services/ejercicios'
 import AyudaNota from './AyudaNota'
@@ -147,6 +148,7 @@ function ElementosEditable({ evaluacionId, alumnoId, onCambio }) {
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
                     {h.label}
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${etiquetaOrigen.clase}`}>{etiquetaOrigen.texto}</span>
+                    {h.id === 'spark' && <TutorialSpark tipo="tarea" corto />}
                   </span>
                   <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
                     <span className={`block h-full rounded-full transition-all ${pctBarra >= 70 ? 'bg-emerald-500' : pctBarra >= 50 ? 'bg-brand-500' : pctBarra > 0 ? 'bg-peach-500' : 'bg-slate-200'}`} style={{ width: `${pctBarra}%` }} />

@@ -6,6 +6,7 @@ import Field from '../ui/Field'
 import Icon from '../ui/Icon'
 import useCarga from '../../hooks/useCarga'
 import { formatFecha } from '../../lib/salones'
+import TutorialSpark from '../evaluaciones/TutorialSpark'
 import { ELEMENTOS, ESTADOS_FILA, agruparPorUnidad, descriptorSpark, estadoFila, leerSpark, nota2 } from '../../lib/formativeBanco'
 
 const ESTADO_ACTIVIDAD = { sin_entrega: 'not submitted', por_revisar: 'to review' }
@@ -133,6 +134,11 @@ function GrupoUnidad({ grupo, evaluacionId, max, servicio, onHecho, compacto = f
               {ELEMENTOS.map((h) => (
                 <th key={h.id} className="px-3 py-2">
                   {h.label} <span className="font-normal text-slate-400">/100</span>
+                  {h.id === 'spark' && (
+                    <span className="mt-1 block">
+                      <TutorialSpark tipo="tarea" corto />
+                    </span>
+                  )}
                 </th>
               ))}
               <th className="px-3 py-2 text-right">Unit</th>
