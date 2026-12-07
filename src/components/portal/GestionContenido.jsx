@@ -3,6 +3,7 @@ import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
+import ContenidoCurso from './ContenidoCurso'
 import LeccionForm from './LeccionForm'
 import SeccionForm from './SeccionForm'
 import useCarga from '../../hooks/useCarga'
@@ -36,6 +37,8 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
   const [modal, setModal] = useState(null) // { tipo: 'seccion' | 'leccion', seccion?, leccion? }
   const [error, setError] = useState('')
   const enCurso = useRef(false)
+  const [comoAlumno, setComoAlumno] = useState(false)
+  const [elegida, setElegida] = useState(null)
 
   // Acción directa (ocultar, mover): evita repeticiones mientras se procesa y vuelve a leer el contenido.
   const ejecutar = async (fn) => {
@@ -64,14 +67,43 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
     if (nuevo) ejecutar(() => guardar(nuevo))
   }
 
+  const cambiarVista = (
+    <Button variant="secondary" onClick={() => setComoAlumno(!comoAlumno)}>
+      <Icon name={comoAlumno ? 'pencil' : 'eye'} className="h-4 w-4" /> {comoAlumno ? 'Back to editing' : 'Student view'}
+    </Button>
+  )
+
+  // Vista de alumno: el mismo contenido sin lo oculto. No marca lecciones como vistas ni guarda nada.
+  if (comoAlumno)
+    return (
+      <>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 px-4 py-3">
+          <p className="text-sm text-brand-800">This is how students see the content. Hidden items do not appear.</p>
+          {cambiarVista}
+        </div>
+        <ContenidoCurso
+          secciones={secciones.filter((s) => !s.oculta).map((s) => ({ ...s, lecciones: s.lecciones.filter((l) => !l.oculta) }))}
+          cargando={contenido.cargando}
+          elegida={elegida}
+          onElegir={setElegida}
+          vistas={new Set()}
+          onMarcar={() => {}}
+          errorMarca=""
+        />
+      </>
+    )
+
   return (
     <>
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">Organize the course into sections and lessons. Hidden items are not deleted: they just stop being visible to students.</p>
-        <Button onClick={() => setModal({ tipo: 'seccion' })}>
-          <Icon name="plus" className="h-4 w-4" /> New section
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {cambiarVista}
+          <Button onClick={() => setModal({ tipo: 'seccion' })}>
+            <Icon name="plus" className="h-4 w-4" /> New section
+          </Button>
+        </div>
       </div>
       {contenido.error && <p className="mb-4 text-sm text-red-600">Could not load the content: {contenido.error}</p>}
       {contenido.cargando ? (
