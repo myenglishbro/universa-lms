@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import AgregarAdicional from '../components/docentes/AgregarAdicional'
+import MarcarDictadas from '../components/docentes/MarcarDictadas'
 import ReasignarClases from '../components/docentes/ReasignarClases'
 import RevisionAdicionales from '../components/docentes/RevisionAdicionales'
 import Badge from '../components/ui/Badge'
@@ -10,7 +11,7 @@ import Icon from '../components/ui/Icon'
 import Modal from '../components/ui/Modal'
 import PageHeader from '../components/ui/PageHeader'
 import useCarga from '../hooks/useCarga'
-import { aInputLima, deInputLima, etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, horaLima, moverPeriodo, periodoDe, porDocente, minutosPagados, montoClase, reportePagoHtml, resumenCsv, sePaga, totales } from '../lib/horasDocentes'
+import { aInputLima, deInputLima, etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, sinTerminar, horaLima, moverPeriodo, periodoDe, porDocente, minutosPagados, montoClase, reportePagoHtml, resumenCsv, sePaga, totales } from '../lib/horasDocentes'
 import { formatFecha } from '../lib/salones'
 import * as servicioReal from '../services/horas'
 
@@ -430,6 +431,7 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
   const [excluyendo, setExcluyendo] = useState(null)
   const [minutando, setMinutando] = useState(null)
   const [tarifando, setTarifando] = useState(null)
+  const [marcando, setMarcando] = useState(false)
   const [falla, setFalla] = useState('')
   const hoy = hoyLima()
   if (detalle.error) return <p className="px-4 py-3 text-sm text-red-600">Could not load the classes: {detalle.error}</p>
@@ -442,6 +444,8 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
   })
   const grupoPrecio = (f) => docente.salones.find((x) => x.salon_id === f.salon_id)?.precio_hora
   const actualizar = () => Promise.all([detalle.recargar(), onCambio()])
+  // Clases de salón ya terminadas que no cuentan porque no tienen marca de entrada.
+  const sinMarca = detalle.datos.filter((f) => !f.es_paquete && f.tipo !== 'adicional' && f.estado !== 'cancelada' && !f.entrada && !f.dictada && !sinTerminar(f.fecha, f.hora_inicio, f.minutos_programados))
   const alternar = async (f, excluir, motivo) => {
     setFalla('')
     try {
@@ -472,9 +476,16 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
     <div className="space-y-3 bg-slate-50/60 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-500">{bloqueado ? 'This period is paid: reopen it to change anything.' : puedeEditar ? 'Untick a class to leave it out of the payment; the amount updates.' : 'Classes counted in the payment.'}</p>
-        <Button type="button" variant="secondary" onClick={abrirReporte}>
-          <Icon name="copy" className="h-4 w-4" /> Payment report
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {puedeEditar && sinMarca.length > 0 && (
+            <Button type="button" onClick={() => setMarcando(true)}>
+              Add classes without mark ({sinMarca.length})
+            </Button>
+          )}
+          <Button type="button" variant="secondary" onClick={abrirReporte}>
+            <Icon name="copy" className="h-4 w-4" /> Payment report
+          </Button>
+        </div>
       </div>
       {falla && <p className="text-sm text-rose-700">{falla}</p>}
       {grupos.map(({ s, todas, pagadas, noPagadas }) => {
@@ -600,6 +611,17 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
             actualizar()
           }}
           onGuardar={(docenteId, hasta) => servicio.asignarDocenteClases(reasignando.salon_id, docenteId, hasta)}
+        />
+      )}
+      {marcando && (
+        <MarcarDictadas
+          docente={docente.docente}
+          clases={sinMarca}
+          onClose={() => setMarcando(false)}
+          onGuardar={async (sesiones, motivo) => {
+            await servicio.marcarClasesDictadas(docente.docente_id, sesiones, motivo)
+            await actualizar()
+          }}
         />
       )}
       {editando && <AjustarMarca fila={editando} servicio={servicio} onClose={() => setEditando(null)} onGuardado={actualizar} />}
