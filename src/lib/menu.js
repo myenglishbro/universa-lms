@@ -21,6 +21,8 @@ export const navItems = [
   { id: 'horas', label: 'Teacher hours', icon: 'clock', grupo: 'Reports' },
   { id: 'bonificaciones', label: 'Bonuses & Deductions', icon: 'chart', soloAdmin: true, grupo: 'Reports' },
   { id: 'encuestas', label: 'Class feedback', icon: 'check', soloAdmin: true, grupo: 'Reports' },
+  { id: 'supervision', label: 'Class supervision', icon: 'check', soloAdmin: true, grupo: 'Reports' },
+  { id: 'coordinador', label: 'Coordinator scorecard', icon: 'chart', soloAdmin: true, grupo: 'Reports' },
 
   { id: 'frecuencias', label: 'Frequencies', icon: 'clock', soloAdmin: true, grupo: 'Settings' },
   { id: 'feriados', label: 'Holidays', icon: 'flag', grupo: 'Settings' },

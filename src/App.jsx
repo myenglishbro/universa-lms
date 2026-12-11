@@ -24,6 +24,8 @@ const Evaluaciones = lazy(() => import('./pages/Evaluaciones'))
 const HorasDocentes = lazy(() => import('./pages/HorasDocentes'))
 const Feriados = lazy(() => import('./pages/Feriados'))
 const EncuestasClase = lazy(() => import('./pages/EncuestasClase'))
+const TableroCoordinador = lazy(() => import('./pages/TableroCoordinador'))
+const SupervisionClases = lazy(() => import('./pages/SupervisionClases'))
 const Registros = lazy(() => import('./pages/Registros'))
 const ZonasAdmin = lazy(() => import('./pages/ZonasAdmin'))
 const Frecuencias = lazy(() => import('./pages/Frecuencias'))
@@ -168,6 +170,8 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
       {ve('ejercicios') && admin && <Ejercicios />}
       {ve('archivo') && admin && <ArchivoCiclos archivados={data.archivados} />}
       {ve('encuestas') && admin && <EncuestasClase />}
+      {ve('coordinador') && admin && <TableroCoordinador />}
+      {ve('supervision') && admin && <SupervisionClases docentes={data.docentes} />}
       {ve('registros') && <Registros onCambio={data.recargar} puedeEditar={admin} />}
       {ve('zonas') && admin && <ZonasAdmin />}
       {ve('usuarios') && admin && <UsuariosPersonal miCorreo={usuario.email} />}
