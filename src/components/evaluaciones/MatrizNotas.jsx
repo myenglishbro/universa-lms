@@ -4,8 +4,9 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
 import useCarga from '../../hooks/useCarga'
-import { ESTADOS_CELDA, NOTA_MINIMA, agruparPorCiclo, fmtNota, notaBaja, notaSobreEvaluado, textoCelda } from '../../lib/evaluaciones'
+import { ESTADOS_CELDA, NOTA_MINIMA, agruparPorCiclo, clasificarNota, fmtNota, notaBaja, notaSobreEvaluado, textoCelda } from '../../lib/evaluaciones'
 import { borradorDe } from '../../lib/borradorReporte'
+import { claveSim, editableSim, notaNecesaria, origenSim, simularAlumno } from '../../lib/simulacion'
 import { descargarInforme } from '../../lib/informeNotas'
 import InformeDialogo from './InformeDialogo'
 import MisHabilidades from './MisHabilidades'
@@ -94,6 +95,38 @@ function BotonCelda({ celda, evaluacion, alumno, onAbrir }) {
         </>
       )}
     </button>
+  )
+}
+
+// Celda en modo simulación: lo publicado se ve fijo; el resto admite una nota de prueba (0–100) que nunca se guarda.
+function CeldaSim({ celda, evaluacion, alumno, valor, onValor }) {
+  if (!editableSim(celda)) {
+    const publicada = celda?.estado === 'publicada'
+    return (
+      <div title={publicada ? 'Published: this grade is official' : 'No classes assigned'} className={`flex min-h-14 w-full flex-col items-center justify-center rounded-lg px-2 py-1 ${publicada ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-50 text-slate-300'}`}>
+        <span className="text-base font-semibold leading-tight">{publicada ? textoCelda(celda) : '—'}</span>
+        {publicada && <span className="text-[10px] font-normal leading-tight opacity-70">official</span>}
+      </div>
+    )
+  }
+  const origen = origenSim(celda, valor)
+  const borrador = origen === 'borrador'
+  return (
+    <label className={`flex min-h-14 w-full flex-col items-center justify-center rounded-lg px-2 py-1 ring-1 transition-colors focus-within:ring-2 focus-within:ring-violet-500 ${origen === 'escrita' ? 'bg-violet-50 ring-violet-300' : borrador ? 'bg-amber-50 ring-amber-200' : 'bg-white ring-slate-200'}`}>
+      <span className="sr-only">{`Test grade for ${evaluacion.nombre}, ${alumno.nombre}`}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        max={100}
+        step="any"
+        value={valor ?? ''}
+        placeholder={borrador || celda?.estado === 'publicada' ? fmtNota(celda.puntaje) : '—'}
+        onChange={(e) => onValor(e.target.value)}
+        className="w-16 bg-transparent text-center text-base font-semibold text-violet-900 placeholder:text-amber-700/70 focus:outline-none"
+      />
+      <span className="text-[10px] font-normal leading-tight text-slate-400">{origen === 'escrita' ? 'test' : borrador ? 'draft' : origen === 'real' ? 'published 0' : 'type a grade'}</span>
+    </label>
   )
 }
 
@@ -244,11 +277,23 @@ function Seccion({ columnas, className, children }) {
   )
 }
 
-function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir, onInforme, onSeguimiento, onCaptura }) {
+function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir, onInforme, onSeguimiento, onCaptura, sim }) {
   const { modulos, salon, consolidacion } = datos
   const grupos = useMemo(() => agruparPorCiclo(modulosVista), [modulosVista])
-  const resumen = (a, id) => a.resumen.modulos.find((x) => x.modulo_id === id)
-  const resumenCiclo = (a, ciclo) => a.resumen.ciclos.find((c) => (c.ciclo ?? null) === ciclo)
+  // En simulación cada estudiante se recalcula con sus notas de prueba; fuera de ella se usa lo oficial del servidor.
+  const simulados = useMemo(() => {
+    if (!sim) return null
+    const m = {}
+    for (const a of alumnos) {
+      const escritas = {}
+      for (const mod of datos.modulos) for (const ev of mod.evaluaciones) escritas[ev.id] = sim.valores[claveSim(a.alumno_id, ev.id)]
+      m[a.alumno_id] = { ...simularAlumno(datos, a, escritas), necesaria: notaNecesaria(datos, a, escritas, NOTA_MINIMA) }
+    }
+    return m
+  }, [sim, alumnos, datos])
+  const vista = (a) => (simulados ? simulados[a.alumno_id] : null)
+  const resumen = (a, id) => (vista(a) ?? a.resumen).modulos.find((x) => x.modulo_id === id)
+  const resumenCiclo = (a, ciclo) => (vista(a) ?? a.resumen).ciclos.find((c) => (c.ciclo ?? null) === ciclo)
   const columnas = 2 + alumnos.length
   const verEval = (ev) => !soloPendientes || alumnos.some((a) => pendiente(a.celdas[ev.id]))
   const cabComp = fija('comp', 'bg-white')
@@ -327,7 +372,11 @@ function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir,
                         <td {...fija('peso', 'bg-white', 'text-right text-xs text-slate-500')}>{fmtNota(ev.peso)}</td>
                         {alumnos.map((a) => (
                           <td key={a.alumno_id} className="border-b border-slate-100 p-1">
-                            <BotonCelda celda={a.celdas[ev.id]} evaluacion={{ ...ev, modulo: m.nombre }} alumno={a} onAbrir={onAbrir} />
+                            {sim ? (
+                              <CeldaSim celda={a.celdas[ev.id]} evaluacion={{ ...ev, modulo: m.nombre }} alumno={a} valor={sim.valores[claveSim(a.alumno_id, ev.id)]} onValor={(v) => sim.setValor(a.alumno_id, ev.id, v)} />
+                            ) : (
+                              <BotonCelda celda={a.celdas[ev.id]} evaluacion={{ ...ev, modulo: m.nombre }} alumno={a} onAbrir={onAbrir} />
+                            )}
                           </td>
                         ))}
                       </tr>
@@ -367,27 +416,49 @@ function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir,
             <td {...fija('peso', 'bg-slate-100', 'text-right text-xs text-slate-600')}>{pesoTxt(modulos.reduce((s, m) => s + (m.escala ?? 0), 0))}</td>
             {alumnos.map((a) => (
               <td key={a.alumno_id} className="border-b border-slate-200 bg-slate-100 px-2 py-2 text-center text-sm text-slate-900">
-                <SubtotalAgregado r={a.resumen.acumulado} />
+                <SubtotalAgregado r={(vista(a) ?? a.resumen).acumulado} />
               </td>
             ))}
           </tr>
           <tr>
-            <td {...fija('comp', 'bg-white', 'text-xs font-semibold text-slate-900')}>Final level result</td>
+            <td {...fija('comp', 'bg-white', 'text-xs font-semibold text-slate-900')}>{sim ? 'Simulated level result' : 'Final level result'}</td>
             <td {...fija('peso', 'bg-white')} />
-            {alumnos.map((a) => (
-              <td key={a.alumno_id} className="border-b border-slate-100 px-2 py-2 text-center text-xs">
-                {a.nivel?.definido && consolidacion.confirmada ? (
-                  <span className={`text-base font-semibold ${notaBaja(a.nivel.nota) ? 'text-rose-700' : ''}`}>
-                    {fmtNota(a.nivel.nota)} {a.nivel.parcial && <Badge color="peach">Parcial</Badge>}
-                    {notaBaja(a.nivel.nota) && <span className="block"><Baja /></span>}
-                  </span>
-                ) : (
-                  <span className="font-normal text-slate-400" title="Pending a rule confirmed by Coordination">
-                    Pending
-                  </span>
-                )}
-              </td>
-            ))}
+            {alumnos.map((a) => {
+              const v = vista(a)
+              if (v) {
+                const n = v.nivel
+                const c = n.nota != null ? clasificarNota(n.nota_exacta) : null
+                const pasa = c && c.oficial >= NOTA_MINIMA
+                return (
+                  <td key={a.alumno_id} className="border-b border-violet-100 bg-violet-50 px-2 py-2 text-center text-xs">
+                    {c ? (
+                      <>
+                        <span className={`text-base font-semibold ${pasa ? 'text-emerald-700' : 'text-rose-700'}`}>{c.oficial}</span>
+                        <span className={`mx-auto mt-0.5 block w-fit rounded px-1.5 text-[10px] font-bold uppercase ${pasa ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>{pasa ? 'Would pass' : `Would fail`}</span>
+                        <span className="block text-[10px] font-normal text-slate-500">{c.etiqueta}{n.parcial ? ' · so far' : ''}</span>
+                        {v.necesaria != null && v.necesaria > 0 && <span className={`block text-[10px] font-medium ${v.necesaria > 100 ? 'text-rose-700' : 'text-violet-700'}`}>{v.necesaria > 100 ? `Can no longer reach ${NOTA_MINIMA}` : `Needs ~${fmtNota(v.necesaria)} in the rest`}</span>}
+                      </>
+                    ) : (
+                      <span className="font-normal text-slate-400">Type some grades</span>
+                    )}
+                  </td>
+                )
+              }
+              return (
+                <td key={a.alumno_id} className="border-b border-slate-100 px-2 py-2 text-center text-xs">
+                  {a.nivel?.definido && consolidacion.confirmada ? (
+                    <span className={`text-base font-semibold ${notaBaja(a.nivel.nota) ? 'text-rose-700' : ''}`}>
+                      {fmtNota(a.nivel.nota)} {a.nivel.parcial && <Badge color="peach">Parcial</Badge>}
+                      {notaBaja(a.nivel.nota) && <span className="block"><Baja /></span>}
+                    </span>
+                  ) : (
+                    <span className="font-normal text-slate-400" title="Pending a rule confirmed by Coordination">
+                      Pending
+                    </span>
+                  )}
+                </td>
+              )
+            })}
           </tr>
         </tbody>
       </table>
@@ -510,6 +581,8 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
   const [moduloSel, setModuloSel] = useState(null) // null = el módulo que toca; 'todos' = vista completa
   const ancha = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)').matches : true
   const [vista, setVista] = useState(vistaInicial ?? (ancha ? 'tabla' : 'alumno'))
+  const [simulando, setSimulando] = useState(false) // modo de prueba: notas hipotéticas que nunca se guardan
+  const [valoresSim, setValoresSim] = useState({})
 
   if (error) return <p className="text-sm text-red-600">Could not load the matrix: {error}</p>
   if (cargando || !datos) return <p className="py-6 text-center text-sm text-slate-500">Loading…</p>
@@ -668,6 +741,17 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
             </span>
           </>
         )}
+        {vista === 'tabla' && (
+          <button
+            type="button"
+            aria-pressed={simulando}
+            onClick={() => setSimulando((v) => !v)}
+            title="Try grades to see if students would pass. Nothing is saved."
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${simulando ? 'bg-violet-600 text-white' : 'bg-violet-50 text-violet-700 hover:bg-violet-100'}`}
+          >
+            <Icon name="chart" className="h-4 w-4" /> {simulando ? 'Exit simulator' : 'Simulate grades'}
+          </button>
+        )}
         <div className="ml-auto flex items-center gap-1 text-sm" role="group" aria-label="Matrix view">
           <div className="flex rounded-xl bg-slate-100 p-0.5">
             {[['tabla', 'Table'], ['alumno', 'By student']].map(([id, t]) => (
@@ -681,11 +765,22 @@ export default function MatrizNotas({ salonId, servicio = servicioReal, vistaIni
           </Button>
         </div>
       </div>
-      {vista === 'tabla' && <Resumen n={contar(modulosVista, alumnosVisibles)} listos={totalListos} onPublicar={() => setMasivo(listosPublicar)} />}
+      {vista === 'tabla' && simulando && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-900">
+          <strong>Simulator on.</strong>
+          <span className="text-violet-800">Type test grades (0–100) by hand in any empty cell, or in one that is at 0. Nothing is saved and students never see it. Draft grades count as they are.</span>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            <button type="button" disabled={Object.keys(valoresSim).length === 0} onClick={() => setValoresSim({})} className="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-50">
+              Clear test grades
+            </button>
+          </span>
+        </div>
+      )}
+      {vista === 'tabla' && !simulando && <Resumen n={contar(modulosVista, alumnosVisibles)} listos={totalListos} onPublicar={() => setMasivo(listosPublicar)} />}
       {fallo && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{fallo}</p>}
       {vista === 'tabla' ? (
         alumnosVisibles.length ? (
-          <Tabla datos={datos} alumnos={alumnosVisibles} soloPendientes={soloPendientes} modulosVista={modulosVista} enTodos={enTodos} onAbrir={abrir} onInforme={informe} onSeguimiento={verSeguimiento} onCaptura={irACaptura} />
+          <Tabla datos={datos} alumnos={alumnosVisibles} soloPendientes={soloPendientes} modulosVista={modulosVista} enTodos={enTodos} onAbrir={abrir} onInforme={informe} onSeguimiento={verSeguimiento} onCaptura={irACaptura} sim={simulando ? { valores: valoresSim, setValor: (al, ev, v) => setValoresSim((p) => ({ ...p, [claveSim(al, ev)]: v })) } : null} />
         ) : (
           <Card className="p-6 text-center">
             <p className="text-sm text-slate-500">No student matches “{busqueda}”.</p>
