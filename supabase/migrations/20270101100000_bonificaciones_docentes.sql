@@ -138,7 +138,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v public.apb_incidencias; v_id uuid := nullif(p->>'id', '')::uuid; v_ant public.apb_incidencias;
 begin
   perform public.apb_exigir_admin();
-  v := jsonb_populate_record(null::public.apb_incidencias, p - 'id'); -- el id llega vacío al crear
+  v := jsonb_populate_record(null::public.apb_incidencias, p);
   v.curso := btrim(coalesce(v.curso, ''));
   v.evidencia := nullif(btrim(coalesce(v.evidencia, '')), '');
   v.observaciones := nullif(btrim(coalesce(v.observaciones, '')), '');
