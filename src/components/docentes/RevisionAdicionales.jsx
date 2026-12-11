@@ -9,7 +9,8 @@ import Modal from '../ui/Modal'
 import EstadoAdicional from './EstadoAdicional'
 
 // Aprobar (con los minutos que se reconocen) o rechazar una solicitud.
-function Revisar({ fila, onClose, onGuardar }) {
+function Revisar({ fila, onClose, onGuardar, onBorrar }) {
+  const [confirmaBorrar, setConfirmaBorrar] = useState(false)
   const [minutos, setMinutos] = useState(String(fila.minutos_aprobados ?? fila.minutos))
   const [motivo, setMotivo] = useState(fila.motivo_revision ?? '')
   const [guardando, setGuardando] = useState(false)
@@ -23,6 +24,17 @@ function Revisar({ fila, onClose, onGuardar }) {
     setFalla('')
     try {
       await onGuardar(decision, decision === 'aprobada' ? n : null, motivo)
+      onClose()
+    } catch (e) {
+      setFalla(e.message)
+      setGuardando(false)
+    }
+  }
+  const borrar = async () => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onBorrar()
       onClose()
     } catch (e) {
       setFalla(e.message)
@@ -43,6 +55,19 @@ function Revisar({ fila, onClose, onGuardar }) {
           <p role="alert" className="text-sm text-rose-700">
             {falla}
           </p>
+        )}
+        {confirmaBorrar ? (
+          <div className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
+            <p>Delete this record permanently? It disappears for the teacher too and cannot be undone.</p>
+            <div className="mt-2 flex gap-2">
+              <Button type="button" onClick={borrar} disabled={guardando}>{guardando ? 'Deleting…' : 'Yes, delete'}</Button>
+              <Button type="button" variant="secondary" onClick={() => setConfirmaBorrar(false)} disabled={guardando}>Keep it</Button>
+            </div>
+          </div>
+        ) : (
+          <Button type="button" variant="ghost" className="text-rose-700" onClick={() => setConfirmaBorrar(true)} disabled={guardando}>
+            Delete (registered by mistake)
+          </Button>
         )}
         <div className="flex flex-wrap justify-between gap-2">
           <Button type="button" variant="ghost" onClick={() => ejecutar('rechazada')} disabled={guardando || !hayMotivo}>
@@ -112,6 +137,10 @@ export default function RevisionAdicionales({ lista, puedeEditar, servicio, onCa
         <Revisar
           fila={revisando}
           onClose={() => setRevisando(null)}
+          onBorrar={async () => {
+            await servicio.eliminarHoraAdicionalAdmin(revisando.id)
+            await onCambio()
+          }}
           onGuardar={async (decision, minutos, motivo) => {
             await servicio.revisarHoraAdicional(revisando.id, decision, minutos, motivo)
             await onCambio()
