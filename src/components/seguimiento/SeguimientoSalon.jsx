@@ -7,6 +7,9 @@ import { REGISTRO } from '../../lib/asistencia'
 import { formatFecha } from '../../lib/salones'
 import * as asistenciaReal from '../../services/asistencia'
 import * as portalReal from '../../services/portal'
+import ContenidoClase from '../courseAdvance/ContenidoClase'
+import useCourseAdvance from '../../hooks/useCourseAdvance'
+import { contenidoPorSesion } from '../../lib/courseAdvance'
 import AsignarReemplazo from './AsignarReemplazo'
 import MarcaDocente from './MarcaDocente'
 import ProgresoSalon from './ProgresoSalon'
@@ -49,6 +52,12 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
   const sinGrabacion = (c) => grabaciones.datos != null && c.fecha < hoy && !conGrabacion.has(c.sesion_id)
   const clases = useCarga(cargarClases, [])
+  // Qué se hace en cada clase según el Course Advance del aula (si le corresponde uno).
+  const courseAdvance = useCourseAdvance(salonId)
+  const contenido = useMemo(
+    () => contenidoPorSesion(courseAdvance, clases.datos.map((c) => ({ id: c.sesion_id, fecha: c.fecha, hora: c.hora_inicio, tipo: c.tipo, cancelada: false }))),
+    [courseAdvance, clases.datos],
+  )
   const progreso = useCarga(cargarProgreso, null)
   const resumen = useCarga(cargarResumen, [])
   const [abierta, setAbierta] = useState(null)
@@ -170,6 +179,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                     ) : (
                       urgente && <p className="mt-1 text-xs text-slate-500">Already held: record attendance and the topic.</p>
                     )}
+                    <ContenidoClase item={contenido.get(c.sesion_id)} className="mt-1" />
                     {marcas.datos !== null && (
                       <MarcaDocente clase={c} marca={marcaPorSesion.get(c.sesion_id) ?? null} pagada={clasesPagadas.has(c.sesion_id)} hoy={hoy} puedeMarcar={marcaYo(reemplazoPorSesion.get(c.sesion_id))} servicio={servicio} onCambio={marcas.recargar} />
                     )}

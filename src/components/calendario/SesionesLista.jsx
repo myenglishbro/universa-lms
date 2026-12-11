@@ -1,10 +1,11 @@
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import ContenidoClase from '../courseAdvance/ContenidoClase'
 import { formatFechaCorta, numerarSesiones } from '../../lib/calendario'
 import { formatFecha, hoyLima } from '../../lib/salones'
 
-function Fila({ s, numero, avisos, evaluaciones, repuesta, acciones, puedeRecuperar, ocupado }) {
+function Fila({ s, numero, avisos, evaluaciones, repuesta, acciones, puedeRecuperar, ocupado, contenido }) {
   const cancelada = s.estado === 'cancelada'
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
@@ -33,6 +34,7 @@ function Fila({ s, numero, avisos, evaluaciones, repuesta, acciones, puedeRecupe
           </Badge>
         ))}
       </span>
+      {contenido && <ContenidoClase item={contenido} className="basis-full pl-12" />}
       {acciones && (
         <span className="flex gap-1">
           {s.estado === 'programada' && s.fecha <= hoyLima() && (
@@ -84,7 +86,7 @@ function Grupo({ titulo, color, children }) {
 }
 
 // acciones: null para solo lectura (rol comercial).
-export default function SesionesLista({ sesiones, conflictos, feriados, evaluaciones = [], sinProgramar, acciones, ocupado }) {
+export default function SesionesLista({ sesiones, conflictos, feriados, evaluaciones = [], contenido = new Map(), sinProgramar, acciones, ocupado }) {
   const hoy = hoyLima()
   const numeros = numerarSesiones(sesiones)
   const diasFeriado = new Map(feriados.map((f) => [f.fecha, f.nombre]))
@@ -109,6 +111,7 @@ export default function SesionesLista({ sesiones, conflictos, feriados, evaluaci
       acciones={acciones}
       puedeRecuperar={sinProgramar > 0}
       ocupado={ocupado}
+      contenido={contenido.get(s.id)}
     />
   )
 

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import GestionContenido from '../../components/portal/GestionContenido'
 import EnlaceRecursos from '../../components/portal/EnlaceRecursos'
+import BotonCourseAdvance from '../../components/courseAdvance/BotonCourseAdvance'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Icon from '../../components/ui/Icon'
@@ -77,8 +78,9 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
         <Indicador icono="users" titulo="Students" valor={`${salon.estudiantes} of ${salon.capacidad}`} onClick={() => irA('estudiantes')} />
       </div>
 
-      <div className="mb-4 empty:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-3 empty:hidden">
         <EnlaceRecursos salonId={salon.salon_id} tarjeta />
+        <BotonCourseAdvance salonId={salon.salon_id} />
       </div>
 
       {porRegistrar > 0 && pestana !== 'clases' && (

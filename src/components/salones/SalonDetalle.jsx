@@ -14,6 +14,7 @@ import ModulosAdmin from '../evaluaciones/ModulosAdmin'
 import SeguimientoSalon from '../seguimiento/SeguimientoSalon'
 import BotonCompendio from './BotonCompendio'
 import EnlaceRecursos from '../portal/EnlaceRecursos'
+import BotonCourseAdvance from '../courseAdvance/BotonCourseAdvance'
 import EstadoBadge from './EstadoBadge'
 import MatriculasSalon from './MatriculasSalon'
 import MatriculasSalonAuto from './MatriculasSalonAuto'
@@ -152,6 +153,7 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
                 </Button>
                 <BotonCompendio salon={salon} variant="ghost" />
                 <EnlaceRecursos salonId={salon.id} url={salon.enlaceRecursos ?? ''} />
+                <BotonCourseAdvance salonId={salon.id} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-brand-700 hover:bg-brand-50" />
                 {onEliminar && (
                   <button type="button" onClick={eliminar} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-rose-600 hover:bg-rose-50">
                     <Icon name="trash" className="h-4 w-4" /> Delete classroom

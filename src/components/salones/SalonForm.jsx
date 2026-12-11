@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { courseAdvanceUrl, estructuraSemanal } from '../../lib/courseAdvance'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
@@ -80,6 +81,22 @@ export default function SalonForm({ salon, niveles, docentes, catalogo, onSave, 
   }, [consultaAvisos, values.planId, values.frecuenciaId, values.horarios])
   const avisos = consultaAvisos ? avisosPlan : []
   const resumen = resumenSalon({ values, catalogo, nivelNombre: nivel?.nombre ?? '', avisos, usaPlan, usaFrecuencia, tieneCalendario })
+
+  // Course Advance por defecto: según nivel y frecuencia (o plan) se propone el enlace del documento.
+  // Solo reemplaza el campo si está vacío o si aún tiene el último enlace puesto automáticamente; nunca pisa uno escrito a mano.
+  const autoEnlace = useRef('')
+  const estructura = estructuraSemanal({
+    frecuencia: usaFrecuencia ? catalogo.frecuencias?.find((f) => f.id === values.frecuenciaId) : null,
+    plan: usaPlan ? catalogo.planes.find((p) => p.id === values.planId) : null,
+  })
+  const enlaceCourseAdvance = estructura ? courseAdvanceUrl(nivel?.codigo, estructura.clases, estructura.minutos) : ''
+  useEffect(() => {
+    setValues((v) => {
+      if (v.enlaceRecursos !== '' && v.enlaceRecursos !== autoEnlace.current) return v
+      autoEnlace.current = enlaceCourseAdvance
+      return v.enlaceRecursos === enlaceCourseAdvance ? v : { ...v, enlaceRecursos: enlaceCourseAdvance }
+    })
+  }, [enlaceCourseAdvance])
 
   // Disponibilidad que marcó cada docente: sirve para sugerir quién puede dar el horario elegido (si no se puede leer, el selector funciona igual).
   const [dispDocentes, setDispDocentes] = useState(null) // Map docenteId -> Set de franjas
@@ -309,6 +326,9 @@ export default function SalonForm({ salon, niveles, docentes, catalogo, onSave, 
                   error={errors.enlaceRecursos}
                   placeholder="https://drive.google.com/drive/folders/…"
                 />
+                {enlaceCourseAdvance && values.enlaceRecursos === enlaceCourseAdvance && (
+                  <p className="mt-2 text-xs text-brand-700">Course Advance for this level and frequency was filled in automatically. You can replace it.</p>
+                )}
                 {values.enlaceRecursos.trim() && proveedorDe(values.enlaceRecursos) ? (
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-emerald-700">
                     ✓ {proveedorDe(values.enlaceRecursos) === 'drive' ? 'Google Drive link recognized.' : 'Link recognized.'}

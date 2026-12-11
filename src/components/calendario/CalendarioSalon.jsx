@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import useCalendario from '../../hooks/useCalendario'
@@ -8,6 +8,8 @@ import EvaluacionModal from './EvaluacionModal'
 import ProgresoSalon from './ProgresoSalon'
 import SesionModal from './SesionModal'
 import SesionesLista from './SesionesLista'
+import useCourseAdvance from '../../hooks/useCourseAdvance'
+import { contenidoPorSesion } from '../../lib/courseAdvance'
 
 // Sección "Calendario académico" del detalle del salón: progreso + sesiones + acciones (solo admin).
 export default function CalendarioSalon({ salon, puedeEditar, onCambio }) {
@@ -16,6 +18,11 @@ export default function CalendarioSalon({ salon, puedeEditar, onCambio }) {
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const p = salon.progreso
+  const courseAdvance = useCourseAdvance(salon.id)
+  const temario = useMemo(
+    () => contenidoPorSesion(courseAdvance, cal.sesiones.map((s) => ({ id: s.id, fecha: s.fecha, hora: s.horaInicio, tipo: s.tipo, cancelada: s.estado === 'cancelada' }))),
+    [courseAdvance, cal.sesiones],
+  )
 
   const correr = async (operacion) => {
     setError('')
@@ -96,6 +103,7 @@ export default function CalendarioSalon({ salon, puedeEditar, onCambio }) {
           conflictos={cal.conflictos}
           feriados={cal.feriados}
           evaluaciones={cal.evaluaciones}
+          contenido={temario}
           sinProgramar={p.sinProgramar}
           acciones={acciones}
           ocupado={ocupado}
