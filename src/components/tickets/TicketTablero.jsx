@@ -108,6 +108,7 @@ function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, no
         {parado && <span className="font-medium text-peach-700" title="No activity on this ticket">Stalled {diasSinMovimiento(ticket)}d</span>}
       </p>
 
+      {ticket.descripcion && !hecho && <p className="mt-2 line-clamp-3 whitespace-pre-line break-words text-xs leading-relaxed text-slate-600">{ticket.descripcion}</p>}
       {urgente && ticket.motivo_urgencia && <p className="mt-2 line-clamp-2 text-xs font-medium text-rose-700">{ticket.motivo_urgencia}</p>}
       {ticket.proximo_paso && !hecho && (
         <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-600" title="Next step">

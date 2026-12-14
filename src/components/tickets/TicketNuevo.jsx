@@ -132,6 +132,8 @@ export default function TicketNuevo({ personal, miId, equipos = [], urgentes = 0
           />
         </label>
 
+        <Field as="textarea" rows={3} label="Description" value={f.descripcion} onChange={cambiar('descripcion')} maxLength={5000} placeholder="What exactly do you need? Add the details the person who receives it should know." />
+
         <div>
           <Etiqueta ayuda="A team, one or more people, or both. They get a notification.">Who is it for?</Etiqueta>
           <Asignar personal={personal} equipos={equipos} personas={f.responsables} equipo={f.equipo} miId={miId} onPersonas={(r) => poner('responsables', r)} onEquipo={(e) => poner('equipo', e)} />
@@ -193,7 +195,6 @@ export default function TicketNuevo({ personal, miId, equipos = [], urgentes = 0
             <Icon name="down" className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
           </summary>
           <div className="mt-3 space-y-4">
-            <Field as="textarea" rows={4} label="Description" value={f.descripcion} onChange={cambiar('descripcion')} maxLength={5000} placeholder="Add any detail that helps the person who receives it." />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Type" options={TIPOS} value={f.tipo} onChange={cambiar('tipo')} />
               <Field label="Area" options={[{ value: '', label: 'No area' }, ...AREAS.map((a) => ({ value: a.value, label: a.label }))]} value={f.area} onChange={cambiar('area')} />

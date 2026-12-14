@@ -225,6 +225,12 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, equipos 
             })}
           </div>
 
+          {/* Descripción: qué se pide. Siempre a la vista. */}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Description</p>
+            <Texto key={ticket.descripcion ?? ''} multilinea rows={3} valor={ticket.descripcion} maxLength={5000} disabled={archivado} onGuardar={(descripcion) => guardar({ descripcion })} placeholder="No description yet. Write what is being asked." aria-label="Description" className="max-h-80 w-full rounded-xl border-0 bg-white px-3 py-2 text-sm leading-relaxed text-slate-800 ring-1 ring-slate-200 [field-sizing:content] focus:ring-2 focus:ring-brand-500" />
+          </div>
+
           {/* Próximo paso */}
           {!hecho && (
             <div className="rounded-2xl bg-brand-50/70 px-4 py-3">
@@ -306,11 +312,10 @@ export default function TicketDetalle({ ticket, personal, nombre, miId, equipos 
 
           <details className="group rounded-2xl bg-slate-50 px-4 py-3">
             <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-slate-700 marker:hidden">
-              Description and details
+              Type and area
               <Icon name="down" className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
             </summary>
             <div className="mt-3 space-y-3">
-              <Texto key={ticket.descripcion ?? ''} multilinea rows={4} valor={ticket.descripcion} maxLength={5000} disabled={archivado} onGuardar={(descripcion) => guardar({ descripcion })} placeholder="Add a description" aria-label="Description" className="w-full rounded-xl border-0 bg-white px-3 py-2 text-sm text-slate-800 ring-1 ring-slate-200 focus:ring-2 focus:ring-brand-500" />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Type" options={TIPOS} value={ticket.tipo} disabled={archivado || ocupado} onChange={(e) => guardar({ tipo: e.target.value })} />
                 <Field label="Area" options={[{ value: '', label: 'No area' }, ...AREAS.map((a) => ({ value: a.value, label: a.label }))]} value={ticket.area ?? ''} disabled={archivado || ocupado} onChange={(e) => guardar({ area: e.target.value })} />
