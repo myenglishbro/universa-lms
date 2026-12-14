@@ -7,7 +7,29 @@ import Modal from '../components/ui/Modal'
 import PageHeader from '../components/ui/PageHeader'
 import { anunciosAdmin, eliminarAnuncio, guardarAnuncio } from '../services/anuncios'
 
-const VACIO = { titulo: '', mensaje: '', imagen_url: '', enlace_url: '', importante: false, vence: '' }
+const VACIO = { titulo: '', mensaje: '', imagen_url: '', enlace_url: '', importante: false, vence: '', audiencia: 'docentes' }
+const PUBLICOS = [
+  { value: 'docentes', label: 'Teachers' },
+  { value: 'estudiantes', label: 'Students' },
+  { value: 'todos', label: 'Teachers and students' },
+]
+
+// Quién confirmó y quién falta de un grupo (docentes o estudiantes).
+function Lecturas({ grupo, leyeron, faltan }) {
+  return (
+    <details className="mt-3 text-sm text-slate-600">
+      <summary className="cursor-pointer font-semibold text-slate-700">
+        Read by {leyeron.length} of {leyeron.length + faltan.length} {grupo}
+      </summary>
+      <p className="mt-2">
+        <strong>Read:</strong> {leyeron.join(', ') || 'nobody yet'}
+      </p>
+      <p className="mt-1">
+        <strong>Pending:</strong> {faltan.join(', ') || 'nobody'}
+      </p>
+    </details>
+  )
+}
 const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
 
 function Formulario({ inicial, onClose, onGuardado }) {
@@ -35,6 +57,7 @@ function Formulario({ inicial, onClose, onGuardado }) {
   return (
     <Modal title={inicial.id ? 'Edit announcement' : 'New announcement'} onClose={onClose} wide>
       <form onSubmit={guardar} className="space-y-4">
+        <Field label="Who is it for?" options={PUBLICOS} {...campo('audiencia')} />
         <Field label="Title" {...campo('titulo')} required minLength={3} maxLength={120} />
         <Field label="Message (optional if there is an image)" as="textarea" rows={5} maxLength={4000} {...campo('mensaje')} />
         <Field
@@ -68,7 +91,7 @@ function Formulario({ inicial, onClose, onGuardado }) {
   )
 }
 
-// Administración: publica los anuncios que ven los docentes al entrar y revisa quién ya confirmó.
+// Administración: publica los anuncios que ven docentes y estudiantes al entrar y revisa quién ya confirmó.
 export default function Anuncios() {
   const [lista, setLista] = useState(null)
   const [error, setError] = useState('')
@@ -101,7 +124,7 @@ export default function Anuncios() {
 
   return (
     <>
-      <PageHeader title="Announcements" description="Teachers see them when they sign in, until they press “Got it”" action={<Button onClick={() => setEditando(VACIO)}>New announcement</Button>} />
+      <PageHeader title="Announcements" description="Teachers and students see them when they sign in, until they press “Got it”" action={<Button onClick={() => setEditando(VACIO)}>New announcement</Button>} />
       {error && <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       {!lista ? (
         !error && <p className="text-sm text-slate-500">Loading…</p>
@@ -113,17 +136,9 @@ export default function Anuncios() {
             <Card key={a.id} className="p-5">
               <TarjetaAnuncio anuncio={a} />
               {a.vence && <p className={`mt-3 text-xs font-medium ${a.vence < hoy() ? 'text-red-600' : 'text-slate-500'}`}>{a.vence < hoy() ? 'Expired on' : 'Shown until'} {a.vence.split('-').reverse().join('/')}</p>}
-              <details className="mt-3 text-sm text-slate-600">
-                <summary className="cursor-pointer font-semibold text-slate-700">
-                  Read by {a.leyeron.length} of {a.leyeron.length + a.faltan.length} teachers
-                </summary>
-                <p className="mt-2">
-                  <strong>Read:</strong> {a.leyeron.join(', ') || 'nobody yet'}
-                </p>
-                <p className="mt-1">
-                  <strong>Pending:</strong> {a.faltan.join(', ') || 'nobody'}
-                </p>
-              </details>
+              <p className="mt-3 text-xs font-medium text-slate-500">For: {PUBLICOS.find((p) => p.value === a.audiencia)?.label}</p>
+              {a.audiencia !== 'estudiantes' && <Lecturas grupo="teachers" leyeron={a.leyeron} faltan={a.faltan} />}
+              {a.audiencia !== 'docentes' && <Lecturas grupo="students" leyeron={a.leyeron_estudiantes} faltan={a.faltan_estudiantes} />}
               <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                 <Button variant="secondary" onClick={() => setEditando({ ...a, vence: a.vence ?? '', imagen_url: a.imagen_url ?? '', enlace_url: a.enlace_url ?? '' })}>
                   Edit

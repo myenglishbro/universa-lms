@@ -11,7 +11,7 @@ import Button from './components/ui/Button'
 import TarjetaAnuncio from './components/anuncios/TarjetaAnuncio'
 import { marcarAnuncioLeido, misAnuncios } from './services/anuncios'
 import { consultasSinLeer } from './services/tickets'
-const AnunciosDocente = lazy(() => import('./pages/portal/AnunciosDocente'))
+const AnunciosPortal = lazy(() => import('./pages/portal/AnunciosPortal'))
 const MisCursos = lazy(() => import('./pages/portal/MisCursos'))
 const MisSalones = lazy(() => import('./pages/portal/MisSalones'))
 const MisHoras = lazy(() => import('./pages/portal/MisHoras'))
@@ -24,7 +24,7 @@ const ConsultasDocente = lazy(() => import('./pages/portal/ConsultasDocente'))
 const cuenta = { id: 'cuenta', label: 'My account', icon: 'key' }
 const ayuda = { id: 'ayuda', label: 'Help', icon: 'info' }
 const items = {
-  estudiante: [{ id: 'cursos', label: 'My courses', icon: 'play' }, { id: 'zona', label: 'Student Zone', icon: 'book' }, ayuda, cuenta],
+  estudiante: [{ id: 'cursos', label: 'My courses', icon: 'play' }, { id: 'anuncios', label: 'Announcements', icon: 'flag' }, { id: 'zona', label: 'Student Zone', icon: 'book' }, ayuda, cuenta],
   docente: [{ id: 'salones', label: 'My classrooms', icon: 'building' }, { id: 'anuncios', label: 'Announcements', icon: 'flag' }, { id: 'horas', label: 'My hours', icon: 'clock' }, { id: 'ejercicios', label: 'Exercise bank', icon: 'pen' }, { id: 'perfil', label: 'My profile', icon: 'user' }, { id: 'zona', label: 'Teacher Zone', icon: 'book' }, { id: 'soporte', label: 'Support', icon: 'inbox' }, ayuda, cuenta],
   postulante: [{ id: 'perfil', label: 'My registration', icon: 'user' }, cuenta],
 }
@@ -103,13 +103,13 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
   useEffect(() => {
     actualizarSinLeer()
   }, [actualizarSinLeer, pagina])
-  // Anuncios del docente: se piden al entrar y al cambiar de página; los no confirmados salen en una ventana.
+  // Anuncios (docentes y estudiantes): se piden al entrar y al cambiar de página; los no confirmados salen en una ventana.
   const [anuncios, setAnuncios] = useState(null)
   const [errorAnuncios, setErrorAnuncios] = useState('')
   const [pospuesto, setPospuesto] = useState(false) // cerró la ventana sin confirmar: no insistir hasta volver a entrar
   const actualizarAnuncios = useCallback(() => {
-    if (vista !== 'docente') return
-    misAnuncios()
+    if (vista !== 'docente' && vista !== 'estudiante') return
+    misAnuncios(vista)
       .then((l) => {
         setAnuncios(l)
         setErrorAnuncios('')
@@ -121,7 +121,7 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
   }, [actualizarAnuncios, pagina])
   const confirmarAnuncio = async (id) => {
     try {
-      await marcarAnuncioLeido(id)
+      await marcarAnuncioLeido(id, vista)
       setAnuncios((l) => l.map((a) => (a.id === id ? { ...a, leido: true } : a)))
     } catch (e) {
       setErrorAnuncios(e.message)
@@ -131,10 +131,11 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
   const nuevos = (anuncios ?? []).filter((a) => !a.leido)
   // Primero los importantes y, entre iguales, el más antiguo.
   const siguiente = [...nuevos].reverse().sort((a, b) => b.importante - a.importante)[0]
+  const ventanaAnuncio = Boolean(siguiente) && !pospuesto && pagina !== 'anuncios'
   if (!items[vista].some((i) => i.id === pagina)) return <Navigate to={`${base}/${items[vista][0].id}`} replace />
   return (
     <Layout base={base} current={pagina} onNavigate={(id) => navigate(`${base}/${id}`)} usuario={{ email, rol: vista }} onSignOut={onSignOut} items={items[vista]} vistas={vistas} vista={vista} onCambiarVista={onCambiarVista} badges={{ soporte: sinLeer, anuncios: nuevos.length }}>
-      {siguiente && !pospuesto && pagina !== 'anuncios' && (
+      {ventanaAnuncio && (
         <Modal title="Announcement" subtitulo={nuevos.length > 1 ? `${nuevos.length} new` : undefined} onClose={() => setPospuesto(true)} wide>
           <TarjetaAnuncio key={siguiente.id} anuncio={siguiente} />
           <div className="mt-5 flex justify-end">
@@ -142,7 +143,7 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
           </div>
         </Modal>
       )}
-      {vista === 'estudiante' && <EncuestaClase />}
+      {vista === 'estudiante' && !ventanaAnuncio && <EncuestaClase />}
       {pagina !== 'ayuda' && (vista === 'estudiante' || vista === 'docente') && <AvisoAyuda onVer={() => navigate(`${base}/ayuda`)} />}
       <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}>
       {pagina === 'ayuda' ? (
@@ -152,7 +153,7 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
       ) : pagina === 'soporte' ? (
         <ConsultasDocente onCambio={actualizarSinLeer} />
       ) : pagina === 'anuncios' ? (
-        <AnunciosDocente anuncios={anuncios} error={errorAnuncios} onLeido={confirmarAnuncio} />
+        <AnunciosPortal anuncios={anuncios} error={errorAnuncios} onLeido={confirmarAnuncio} />
       ) : pagina === 'horas' ? (
         <MisHoras />
       ) : pagina === 'ejercicios' ? (

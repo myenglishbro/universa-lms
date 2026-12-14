@@ -3,8 +3,8 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import PageHeader from '../../components/ui/PageHeader'
 
-// Sección «Announcements» del docente. La lista y la confirmación las maneja el portal (comparte el contador del menú).
-export default function AnunciosDocente({ anuncios, error, onLeido }) {
+// Sección «Announcements» del docente y del estudiante. La lista y la confirmación las maneja el portal (comparte el contador del menú).
+export default function AnunciosPortal({ anuncios, error, onLeido }) {
   return (
     <>
       <PageHeader title="Announcements" description="News from administration" />
