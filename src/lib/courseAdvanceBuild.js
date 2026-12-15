@@ -38,7 +38,9 @@ const STD90 = [
 
 // Genera las clases de un nivel. `min` = minutos por clase (60, 90, 120 o 180); `tipo` = 'nuevo' | 'continuo'; `grupo` = 'small' (2–4) | 'large' (5–8).
 // Devuelve null si la duración no tiene Course Advance.
-export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'large' }) {
+// `desdeCiclo` / `hastaCiclo` = ciclos que cubre el salón. Si arranca en el segundo del nivel el temario empieza en su primera unidad (7, 13…);
+// si termina en el primero, se corta ahí (sin Boost Week ni examen final, que cierran el nivel). La introducción es solo para alumnos nuevos.
+export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'large', desdeCiclo = null, hastaCiclo = null }) {
   const L = NIVELES.find((n) => n.id === nivel)
   const per = CLASES_SEMANA[min]
   if (!L || !per) return null
@@ -81,7 +83,9 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
       ses[ses.length - 1].noteSub = '(Teachers must inform the advisor when it is ready)'
     }
   }
+  let inicioSegundoCiclo = ses.length
   for (let m = 0; m < 4; m++) {
+    if (m === 2) inicioSegundoCiclo = ses.length
     if (d === 90) {
       STD90.forEach((cl) => {
         const groups = cl.map(([k, acts]) => ({ u: m * 3 + k + 1, acts }))
@@ -172,18 +176,25 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
     finalModulo(m)
   }
 
+  const cortaPrimero = two && hastaCiclo != null && Number(hastaCiclo) === L.cycles[0]
+  if (cortaPrimero) ses.length = inicioSegundoCiclo
+  if (two && desdeCiclo != null && Number(desdeCiclo) === L.cycles[1]) ses.splice(introSes.length, inicioSegundoCiclo - introSes.length)
+  if (stype === 'cont') ses.splice(0, introSes.length)
+
   // Boost Week y cierre del nivel.
-  for (let i = 0; i < per; i++) ses.push({ kind: 'final', lines: [{ t: 'Remediation & Enrichment Session', fw: 700 }], section: i === 0 ? { title: 'Boost Week', sub: `CYCLE ${cyc(3)} · FINAL MODULE · ${per} SESSIONS` } : null })
-  const reportCard = { note: 'Report Card and grades chart published in Classroom within 48 hours', noteSub: '(Teachers must inform the advisor when it is ready)' }
-  const breakout = { t: '(The instructor will host individual breakout rooms to guide students through their results, providing feedback on strengths and areas for growth)', fw: 400 }
-  const finalSec = { title: 'Final Remediation Exam + Review and Feedback', sub: `CYCLE ${cyc(3)} · FINAL MODULE` }
-  if (d === 180) {
-    ses.push({ kind: 'final', dur: 180, lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: '125 min' }, breakout], section: finalSec, ...reportCard })
-  } else if (d > 60) {
-    ses.push({ kind: 'final', lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, ...(d === 120 ? [{ t: 'Units Feedback / Reinforcement', fw: 400, m: '15 min' }] : []), { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: `${d === 120 ? 60 : 45} min` }, breakout], section: finalSec, ...reportCard })
-  } else {
-    ses.push({ kind: 'final', lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }], section: { title: 'Final Remediation Exam', sub: `CYCLE ${cyc(3)} · FINAL MODULE` }, ...reportCard })
-    ses.push({ kind: 'final', lines: [{ t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700 }, breakout], section: { title: 'Review and Feedback', sub: `CYCLE ${cyc(3)} · FINAL MODULE` } })
+  if (!cortaPrimero) {
+    for (let i = 0; i < per; i++) ses.push({ kind: 'final', lines: [{ t: 'Remediation & Enrichment Session', fw: 700 }], section: i === 0 ? { title: 'Boost Week', sub: `CYCLE ${cyc(3)} · FINAL MODULE · ${per} SESSIONS` } : null })
+    const reportCard = { note: 'Report Card and grades chart published in Classroom within 48 hours', noteSub: '(Teachers must inform the advisor when it is ready)' }
+    const breakout = { t: '(The instructor will host individual breakout rooms to guide students through their results, providing feedback on strengths and areas for growth)', fw: 400 }
+    const finalSec = { title: 'Final Remediation Exam + Review and Feedback', sub: `CYCLE ${cyc(3)} · FINAL MODULE` }
+    if (d === 180) {
+      ses.push({ kind: 'final', dur: 180, lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: '125 min' }, breakout], section: finalSec, ...reportCard })
+    } else if (d > 60) {
+      ses.push({ kind: 'final', lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, ...(d === 120 ? [{ t: 'Units Feedback / Reinforcement', fw: 400, m: '15 min' }] : []), { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: `${d === 120 ? 60 : 45} min` }, breakout], section: finalSec, ...reportCard })
+    } else {
+      ses.push({ kind: 'final', lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }], section: { title: 'Final Remediation Exam', sub: `CYCLE ${cyc(3)} · FINAL MODULE` }, ...reportCard })
+      ses.push({ kind: 'final', lines: [{ t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700 }, breakout], section: { title: 'Review and Feedback', sub: `CYCLE ${cyc(3)} · FINAL MODULE` } })
+    }
   }
 
   // Encabezado de cada clase: «Unit 02» si trabaja una sola unidad; si no, el título de su sección (Module Closing, Boost Week…).
@@ -206,7 +217,7 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
     filas.push({ tipo: 'clase', numero: i + 1, semana: wk, lines: s.lines, kind: s.kind, min: horasTxt[dur], minSub: dur === 180 ? "incl. 10′ break" : '' })
     if (s.note) filas.push({ tipo: 'nota', text: s.note, sub: s.noteSub || '' })
     if (s.note && /Report Card Delivery/.test(s.note)) filas.push({ tipo: 'nota', text: 'RECESS WEEK — No classes', sub: 'One-week break between cycles. Not included in the total weeks.' })
-    if (i === ses.length - 1) filas.push({ tipo: 'nota', text: 'RECESS WEEK — No classes', sub: 'One-week break before the next level. Not included in the total weeks.' })
+    if (i === ses.length - 1 && !/Report Card Delivery/.test(s.note || '')) filas.push({ tipo: 'nota', text: 'RECESS WEEK — No classes', sub: 'One-week break before the next level. Not included in the total weeks.' })
   })
 
   const horas = ses.reduce((t, x) => t + (x.dur || d), 0) / 60

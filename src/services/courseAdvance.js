@@ -12,7 +12,7 @@ export async function parametrosCourseAdvance(salonId) {
   const r = datos(
     await supabase
       .from('salones')
-      .select('capacidad, niveles!salones_nivel_fk(codigo), planes_academicos(minutos_clase, tipo_alumno), frecuencias(minutos_por_clase), salon_horarios(hora_inicio, hora_fin)')
+      .select('capacidad, ciclo_desde, ciclo_hasta, niveles!salones_nivel_fk(codigo), planes_academicos(minutos_clase, tipo_alumno), frecuencias(minutos_por_clase), salon_horarios(hora_inicio, hora_fin)')
       .eq('id', salonId)
       .maybeSingle(),
   )
@@ -23,5 +23,7 @@ export async function parametrosCourseAdvance(salonId) {
     minutos: r.planes_academicos?.minutos_clase ?? porFrecuencia ?? (r.salon_horarios?.[0] ? minutosDe(r.salon_horarios[0]) : 0),
     tipoAlumno: r.planes_academicos?.tipo_alumno ?? 'nuevo',
     capacidad: r.capacidad,
+    cicloDesde: r.ciclo_desde ?? null,
+    cicloHasta: r.ciclo_hasta ?? null,
   }
 }

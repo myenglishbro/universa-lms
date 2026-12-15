@@ -40,7 +40,7 @@ const NIVEL_GENERADOR = { funcional: 'functional', basico: 'basic', intermedio: 
 export function courseAdvanceDeSalon(p) {
   const nivel = NIVEL_GENERADOR[p?.nivelCodigo]
   if (!nivel || !p.minutos) return null
-  return generarCourseAdvance({ nivel, min: Number(p.minutos), tipo: p.tipoAlumno === 'continuo' ? 'continuo' : 'nuevo', grupo: Number(p.capacidad) > 0 && Number(p.capacidad) <= 4 ? 'small' : 'large' })
+  return generarCourseAdvance({ nivel, min: Number(p.minutos), tipo: p.tipoAlumno === 'continuo' ? 'continuo' : 'nuevo', grupo: Number(p.capacidad) > 0 && Number(p.capacidad) <= 4 ? 'small' : 'large', desdeCiclo: p.cicloDesde ?? null, hastaCiclo: p.cicloHasta ?? null })
 }
 
 // Asigna a cada clase del calendario su contenido del Course Advance, por número de clase dada:
