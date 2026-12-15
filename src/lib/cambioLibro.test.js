@@ -16,3 +16,23 @@ test('sin dato de matrícula no inventa estudiantes', () => {
   assert.equal(r.ciclos[0].sinDatoEstudiantes, true)
   assert.equal(r.total, 0)
 })
+
+import { correoPedido, libroSiguiente, pedidoLibros } from './cambioLibro.js'
+
+test('el libro a pedir es el del nivel siguiente', () => {
+  assert.equal(libroSiguiente(2).libro, 'World English 2')
+  assert.equal(libroSiguiente(4).libro, 'World English 3')
+  assert.equal(libroSiguiente(12), null)
+})
+
+test('pedido: agrupa por libro, filtra por plazo y arma el correo', () => {
+  const f = (id, ciclo, dias, fin) => ({ salon: { id, codigo: `SAL-${id}`, nombre: 'S', estado: 'en_curso', cicloHasta: ciclo }, a: { dias, fin } })
+  const filas = [f(1, 2, 10, '2027-01-10'), f(2, 2, 90, '2027-03-20'), f(3, 4, 20, '2027-01-20')]
+  const alumnos = { 1: ['Ana'], 2: ['Beto'], 3: ['Caro', 'Dani'] }
+  const g = pedidoLibros(filas, alumnos, 30)
+  assert.deepEqual(g.map((x) => [x.libro, x.estudiantes.length]), [['World English 2', 1], ['World English 3', 2]])
+  assert.equal(pedidoLibros(filas, alumnos, null).length, 2)
+  const c = correoPedido(g, { plazo: 30 })
+  assert.match(c.asunto, /3 estudiantes/)
+  assert.match(c.cuerpo, /Ana — salón SAL-1, termina 10\/01\/2027/)
+})

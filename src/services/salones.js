@@ -85,6 +85,14 @@ export async function contarEstudiantesActivos() {
   return por
 }
 
+// Nombres de los estudiantes activos por salón: { [salonId]: [nombre] } (para el pedido de libros).
+export async function listarAlumnosActivos() {
+  const filas = await todas(() => supabase.from('matriculas').select('salon_id, alumnos(nombre)').eq('estado', 'activa').order('id'))
+  const por = {}
+  for (const f of filas) if (f.alumnos?.nombre) (por[f.salon_id] ??= []).push(f.alumnos.nombre)
+  return por
+}
+
 // Progreso académico por salón (solo salones con total de sesiones), indexado por id.
 export async function listarProgreso() {
   const filas = await todas(() => supabase.from('salon_progreso').select('*').order('salon_id'))
