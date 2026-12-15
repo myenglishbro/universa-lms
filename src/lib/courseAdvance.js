@@ -32,6 +32,13 @@ export function estructuraSemanal({ frecuencia, plan }) {
   return null
 }
 
+// ¿El salón es privado (paquete de horas, 1 a 1)? Los privados usan el Course Advance «Acelerado privado» (80 h), no el grupal (120 h).
+// `p` = { paquete (la base dice que es de un paquete), capacidad, modalidadCodigo, formato (de la frecuencia), nombre }.
+// Sin respuesta de la base se deduce: capacidad 1, modalidad «Acelerado Privado 1 a 1», frecuencia privada o el nombre «Private · …» que se pone a los salones de paquete.
+export function esSalonPrivado(p) {
+  return Boolean(p?.paquete) || Number(p?.capacidad) === 1 || p?.modalidadCodigo === 'acelerado' || p?.formato === 'privado' || /^private\b/i.test(String(p?.nombre ?? '').trim())
+}
+
 // ---- Course Advance virtual: contenido de cada clase del aula ----
 const NIVEL_GENERADOR = { funcional: 'functional', basico: 'basic', intermedio: 'intermediate', intermedio_alto: 'upper', avanzado: 'advanced', proficiency: 'proficient', master: 'master' }
 
@@ -40,7 +47,7 @@ const NIVEL_GENERADOR = { funcional: 'functional', basico: 'basic', intermedio: 
 export function courseAdvanceDeSalon(p) {
   const nivel = NIVEL_GENERADOR[p?.nivelCodigo]
   if (!nivel || !p.minutos) return null
-  return generarCourseAdvance({ nivel, min: Number(p.minutos), tipo: p.tipoAlumno === 'continuo' ? 'continuo' : 'nuevo', grupo: Number(p.capacidad) > 0 && Number(p.capacidad) <= 4 ? 'small' : 'large', desdeCiclo: p.cicloDesde ?? null, hastaCiclo: p.cicloHasta ?? null })
+  return generarCourseAdvance({ nivel, min: Number(p.minutos), tipo: p.tipoAlumno === 'continuo' ? 'continuo' : 'nuevo', grupo: Number(p.capacidad) > 0 && Number(p.capacidad) <= 4 ? 'small' : 'large', desdeCiclo: p.cicloDesde ?? null, hastaCiclo: p.cicloHasta ?? null, privado: esSalonPrivado(p) })
 }
 
 // Asigna a cada clase del calendario su contenido del Course Advance, por número de clase dada:

@@ -36,3 +36,10 @@ test('pedido: agrupa por libro, filtra por plazo y arma el correo', () => {
   assert.match(c.asunto, /3 estudiantes/)
   assert.match(c.cuerpo, /Ana — salón SAL-1, termina 10\/01\/2027/)
 })
+
+test('salones planificados piden el libro del nivel en que arrancan', () => {
+  const filas = [{ salon: { id: 9, codigo: 'SAL-9', nombre: 'N', estado: 'pendiente', cicloDesde: 1, fechaInicio: '2999-01-01' }, a: { dias: null, fin: null } }]
+  const g = pedidoLibros(filas, { 9: ['Eva'] }, null)
+  assert.deepEqual(g.map((x) => [x.libro, x.estudiantes[0].motivo]), [['World English 1', 'inicia']])
+  assert.match(correoPedido(g).cuerpo, /Eva — salón SAL-9, inicia 01\/01\/2999/)
+})

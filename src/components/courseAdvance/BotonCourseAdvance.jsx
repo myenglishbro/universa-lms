@@ -20,7 +20,7 @@ export default function BotonCourseAdvance({ salonId, className = '' }) {
         <Icon name="book" className="h-4 w-4" /> Course Advance
       </button>
       {abierto && (
-        <Modal wide="xl" title={ca.titulo} subtitulo={`${ca.horas} hours · ${ca.semanas} weeks · ${ca.clases.length} classes`} onClose={() => setAbierto(false)}>
+        <Modal wide="xl" title={ca.titulo} subtitulo={`${ca.modalidad} · ${ca.horas} hours · ${ca.semanas} weeks · ${ca.clases.length} classes`} onClose={() => setAbierto(false)}>
           <div className="space-y-0.5">
             {ca.filas.map((f, i) =>
               f.tipo === 'mes' ? (

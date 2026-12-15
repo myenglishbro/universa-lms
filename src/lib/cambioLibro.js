@@ -1,4 +1,5 @@
 import { nivelDeCiclo } from './curriculo.js'
+import { hoyLima } from './salones.js'
 
 // Cambio de libro: al terminar un ciclo PAR (2, 4, 6…) el estudiante pasa a un libro nuevo, y hay que pedirlo con tiempo.
 // Cuenta, por ciclo par, los estudiantes activos de los salones en curso cuyo último ciclo es ese (el libro cambia cuando el salón termina).
@@ -43,25 +44,41 @@ export function libroSiguiente(cicloHasta) {
   return { nivelId: siguiente.id, nivel: siguiente.nombre, libro: siguiente.libro, desde: actual.nombre }
 }
 
-// Estudiantes por libro a pedir. `alumnos`: { [salonId]: [nombre] }. `dias`: solo los salones que terminan dentro de ese plazo (null = todos).
-// Cada grupo: { clave, libro, nivel, desde, estudiantes: [{ nombre, salonId, codigo, salon, fin, dias }] }; los salones sin fecha de fin entran solo con «todos».
+// Estudiantes por libro a pedir. `alumnos`: { [salonId]: [nombre] }. `dias`: solo lo que ocurre dentro de ese plazo (null = todo).
+// Hay dos motivos: 'sube' (salón en curso que termina un ciclo par: pasa al libro del nivel siguiente) e
+// 'inicia' (salón planificado: necesita el libro del nivel en el que arranca, sea cual sea su primer ciclo).
+// Cada grupo: { clave, libro, nivel, desde, estudiantes: [{ nombre, motivo, salonId, codigo, salon, fecha, dias }] }.
+const diasHasta = (iso) => (iso ? Math.round((new Date(`${iso}T00:00:00`) - new Date(`${hoyLima()}T00:00:00`)) / 86400000) : null)
+const dentro = (d, plazo) => plazo == null || (d !== null && d <= plazo)
+
 export function pedidoLibros(filas, alumnos, dias = null) {
   const grupos = new Map()
-  for (const { salon, a } of filas) {
-    if (salon.estado !== 'en_curso' || !esCicloPar(salon.cicloHasta)) continue
-    if (dias != null && (a.dias === null || a.dias > dias)) continue
-    const sig = libroSiguiente(salon.cicloHasta)
-    if (!sig) continue
-    const g = grupos.get(sig.nivelId) ?? { clave: sig.nivelId, libro: sig.libro, nivel: sig.nivel, desde: sig.desde, estudiantes: [] }
-    for (const nombre of alumnos?.[salon.id] ?? []) g.estudiantes.push({ nombre, salonId: salon.id, codigo: salon.codigo, salon: salon.nombre, fin: a.fin ?? null, dias: a.dias })
-    grupos.set(sig.nivelId, g)
+  const meter = (info, salon, motivo, fecha, d) => {
+    const g = grupos.get(info.nivelId) ?? { clave: info.nivelId, libro: info.libro, nivel: info.nivel, desde: info.desde ?? null, estudiantes: [] }
+    if (motivo === 'sube') g.desde = info.desde
+    for (const nombre of alumnos?.[salon.id] ?? []) g.estudiantes.push({ nombre, motivo, salonId: salon.id, codigo: salon.codigo, salon: salon.nombre, fecha, fin: fecha, dias: d })
+    grupos.set(info.nivelId, g)
   }
-  const orden = (x) => x.fin ?? '9999'
+  for (const { salon, a } of filas) {
+    if (salon.estado === 'en_curso' && esCicloPar(salon.cicloHasta)) {
+      const sig = libroSiguiente(salon.cicloHasta)
+      if (sig && dentro(a.dias, dias)) meter(sig, salon, 'sube', a.fin ?? null, a.dias)
+    } else if (salon.estado === 'pendiente' && salon.cicloDesde !== '' && salon.cicloDesde != null) {
+      const n = nivelDeCiclo(salon.cicloDesde)
+      const d = diasHasta(salon.fechaInicio)
+      if (n && dentro(d, dias)) meter({ nivelId: n.id, nivel: n.nombre, libro: n.libro }, salon, 'inicia', salon.fechaInicio ?? null, d)
+    }
+  }
+  const orden = (x) => x.fecha ?? '9999'
   return [...grupos.values()]
     .filter((g) => g.estudiantes.length > 0)
     .map((g) => ({ ...g, estudiantes: g.estudiantes.sort((x, y) => orden(x).localeCompare(orden(y)) || x.nombre.localeCompare(y.nombre)) }))
-    .sort((x, y) => (x.estudiantes[0].fin ?? '9999').localeCompare(y.estudiantes[0].fin ?? '9999') || x.nivel.localeCompare(y.nivel))
+    .sort((x, y) => orden(x.estudiantes[0]).localeCompare(orden(y.estudiantes[0])) || x.nivel.localeCompare(y.nivel))
 }
+
+// Salones planificados que ya tienen nivel y ciclo pero aún no tienen estudiantes: su libro se pedirá cuando se matriculen.
+export const salonesSinAlumnos = (filas, alumnos) =>
+  filas.filter(({ salon }) => salon.estado === 'pendiente' && salon.cicloDesde !== '' && salon.cicloDesde != null && !(alumnos?.[salon.id]?.length)).map(({ salon }) => salon)
 
 const fechaCorta = (iso) => (iso ? iso.split('-').reverse().join('/') : 'sin fecha')
 
@@ -69,17 +86,17 @@ const fechaCorta = (iso) => (iso ? iso.split('-').reverse().join('/') : 'sin fec
 export function correoPedido(grupos, { plazo = null, firma = '' } = {}) {
   const total = grupos.reduce((n, g) => n + g.estudiantes.length, 0)
   const asunto = `Solicitud de libros — ${total} ${total === 1 ? 'estudiante' : 'estudiantes'}`
-  const cuando = plazo ? ` que terminan su ciclo en los próximos ${plazo} días` : ' que terminan su ciclo actual'
+  const cuando = plazo ? ` que terminan su ciclo o inician clases en los próximos ${plazo} días` : ' que terminan su ciclo o inician clases'
   const bloques = grupos.map((g) => {
     const titulo = g.libro ?? `(libro de ${g.nivel} por definir)`
-    const lineas = g.estudiantes.map((e) => `  • ${e.nombre} — salón ${e.codigo}, termina ${fechaCorta(e.fin)}`)
+    const lineas = g.estudiantes.map((e) => `  • ${e.nombre} — salón ${e.codigo}, ${e.motivo === 'inicia' ? 'inicia' : 'termina'} ${fechaCorta(e.fecha)}`)
     return [`${titulo}  (${g.nivel}) — ${g.estudiantes.length} ${g.estudiantes.length === 1 ? 'ejemplar' : 'ejemplares'}`, ...lineas].join('\n')
   })
   const resumen = grupos.map((g) => `  - ${g.libro ?? g.nivel}: ${g.estudiantes.length}`).join('\n')
   const cuerpo = [
     'Hola,',
     '',
-    `Te escribo para solicitar los libros de los estudiantes${cuando}, quienes pasan al siguiente nivel.`,
+    `Te escribo para solicitar los libros de los estudiantes${cuando}, quienes pasan al siguiente nivel o inician en un salón nuevo.`,
     '',
     'RESUMEN',
     resumen,

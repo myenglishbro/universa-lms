@@ -6,6 +6,7 @@ import Icon from '../components/ui/Icon'
 import EstadoBadge from '../components/salones/EstadoBadge'
 import { SIN_NIVEL, estados, formatFecha } from '../lib/salones'
 import PedidoLibros from '../components/dashboard/PedidoLibros'
+import ResultadosCiclo from '../components/dashboard/ResultadosCiclo'
 import { VENTANAS, analizarSalon, calcularIndicadores, filtrarFilas, ordenarPorFin, textoDias } from '../lib/dashboardComercial'
 
 // Vista inicial recomendada; "Restablecer" en cambio limpia todos los criterios.
@@ -281,6 +282,7 @@ export default function Dashboard({ data, onVerSalon }) {
       <Prioridad ind={ind} cargando={cargando || Boolean(error)} onVer={(p) => setF({ ...sinFiltros, ...p })} />
 
       {!cargando && !error && <PedidoLibros filas={filas} onVer={onVerSalon} />}
+      {!cargando && !error && <ResultadosCiclo filas={filas} onVer={onVerSalon} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Indicador

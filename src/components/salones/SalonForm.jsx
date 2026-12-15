@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { courseAdvanceUrl, estructuraSemanal } from '../../lib/courseAdvance'
+import { courseAdvanceUrl, esSalonPrivado, estructuraSemanal } from '../../lib/courseAdvance'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
@@ -89,7 +89,10 @@ export default function SalonForm({ salon, niveles, docentes, catalogo, onSave, 
     frecuencia: usaFrecuencia ? catalogo.frecuencias?.find((f) => f.id === values.frecuenciaId) : null,
     plan: usaPlan ? catalogo.planes.find((p) => p.id === values.planId) : null,
   })
-  const enlaceCourseAdvance = estructura ? courseAdvanceUrl(nivel?.codigo, estructura.clases, estructura.minutos) : ''
+  const frecuenciaElegida = usaFrecuencia ? catalogo.frecuencias?.find((f) => f.id === values.frecuenciaId) : null
+  const planElegido = usaPlan ? catalogo.planes.find((p) => p.id === values.planId) : null
+  const privado = esSalonPrivado({ capacidad: values.capacidad, modalidadCodigo: planElegido?.modalidadCodigo, formato: frecuenciaElegida?.formato, nombre: values.nombre })
+  const enlaceCourseAdvance = estructura && !privado ? courseAdvanceUrl(nivel?.codigo, estructura.clases, estructura.minutos) : ''
   useEffect(() => {
     setValues((v) => {
       if (v.enlaceRecursos !== '' && v.enlaceRecursos !== autoEnlace.current) return v

@@ -63,3 +63,14 @@ test('termina en el primer ciclo: se corta; continuos sin introducción', () => 
     assert.ok(!k.clases.some((s) => s.kind === 'intro'))
   }
 })
+
+test('un salón privado usa el Course Advance acelerado (80 h), no el grupal', () => {
+  const base = { nivelCodigo: 'basico', minutos: 90, tipoAlumno: 'nuevo', capacidad: 6 }
+  const grupal = courseAdvanceDeSalon(base)
+  assert.equal(grupal.horas, 121.5)
+  for (const priv of [{ capacidad: 1 }, { paquete: true }, { modalidadCodigo: 'acelerado' }, { formato: 'privado' }, { nombre: 'Private · Ana' }]) {
+    const c = courseAdvanceDeSalon({ ...base, ...priv })
+    assert.ok(c.horas < grupal.horas, JSON.stringify(priv))
+  }
+  assert.equal(courseAdvanceDeSalon({ ...base, nivelCodigo: 'funcional', capacidad: 1 }), null) // Funcional no tiene acelerado
+})

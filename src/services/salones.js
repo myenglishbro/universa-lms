@@ -85,12 +85,27 @@ export async function contarEstudiantesActivos() {
   return por
 }
 
+// Estudiantes activos con su contacto, por salón: { [salonId]: [{ id, nombre, telefono, correo }] }.
+// Una sola consulta compartida (pedido de libros y resultados del ciclo la usan a la vez) y guardada 2 minutos.
+let contactosCache = null
+export function listarContactosActivos(forzar = false) {
+  if (!forzar && contactosCache && Date.now() - contactosCache.t < 120000) return contactosCache.p
+  const p = todas(() => supabase.from('matriculas').select('salon_id, alumno_id, alumnos(nombre, telefono, correo)').eq('estado', 'activa').order('id')).then((filas) => {
+    const por = {}
+    for (const f of filas) if (f.alumnos) (por[f.salon_id] ??= []).push({ id: f.alumno_id, nombre: f.alumnos.nombre, telefono: f.alumnos.telefono ?? '', correo: f.alumnos.correo ?? '' })
+    return por
+  })
+  contactosCache = { t: Date.now(), p }
+  p.catch(() => {
+    if (contactosCache?.p === p) contactosCache = null
+  })
+  return p
+}
+
 // Nombres de los estudiantes activos por salón: { [salonId]: [nombre] } (para el pedido de libros).
 export async function listarAlumnosActivos() {
-  const filas = await todas(() => supabase.from('matriculas').select('salon_id, alumnos(nombre)').eq('estado', 'activa').order('id'))
-  const por = {}
-  for (const f of filas) if (f.alumnos?.nombre) (por[f.salon_id] ??= []).push(f.alumnos.nombre)
-  return por
+  const c = await listarContactosActivos()
+  return Object.fromEntries(Object.entries(c).map(([id, l]) => [id, l.map((x) => x.nombre)]))
 }
 
 // Progreso académico por salón (solo salones con total de sesiones), indexado por id.

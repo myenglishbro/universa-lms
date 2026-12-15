@@ -5,7 +5,7 @@ import Icon from '../ui/Icon'
 import Modal from '../ui/Modal'
 import { inputClass } from '../ui/Field'
 import { listarAlumnosActivos } from '../../services/salones'
-import { correoPedido, pedidoLibros, resumenCambioLibro } from '../../lib/cambioLibro'
+import { correoPedido, pedidoLibros, resumenCambioLibro, salonesSinAlumnos } from '../../lib/cambioLibro'
 import { formatFecha } from '../../lib/salones'
 
 const PLAZOS = [
@@ -32,10 +32,11 @@ const guardar = (k, v) => {
 
 // Color de la fecha de cada estudiante según lo cerca que termina su ciclo.
 function chipFecha(e) {
+  const inicia = e.motivo === 'inicia'
   if (e.dias === null) return { t: 'No date', c: 'bg-slate-50 text-slate-500 ring-slate-200' }
-  if (e.dias < 0) return { t: `Ended ${formatFecha(e.fin)}`, c: 'bg-rose-50 text-rose-700 ring-rose-200' }
-  if (e.dias <= 30) return { t: `Ends ${formatFecha(e.fin)}`, c: 'bg-peach-50 text-peach-700 ring-peach-200' }
-  return { t: `Ends ${formatFecha(e.fin)}`, c: 'bg-brand-50 text-brand-700 ring-brand-200' }
+  if (e.dias < 0) return { t: `${inicia ? 'Started' : 'Ended'} ${formatFecha(e.fecha)}`, c: 'bg-rose-50 text-rose-700 ring-rose-200' }
+  if (e.dias <= 30) return { t: `${inicia ? 'Starts' : 'Ends'} ${formatFecha(e.fecha)}`, c: 'bg-peach-50 text-peach-700 ring-peach-200' }
+  return { t: `${inicia ? 'Starts' : 'Ends'} ${formatFecha(e.fecha)}`, c: 'bg-brand-50 text-brand-700 ring-brand-200' }
 }
 
 async function copiar(texto) {
@@ -140,7 +141,7 @@ function TarjetaLibro({ g, onVer }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-semibold text-slate-900">{g.libro ?? 'Book not defined yet'}</p>
-          <p className="text-xs text-slate-500">For {g.nivel} · moving up from {g.desde}</p>
+          <p className="text-xs text-slate-500">For {g.nivel}{g.desde ? ` · moving up from ${g.desde}` : ''}</p>
         </div>
         <div className="text-right">
           <p className="text-2xl font-bold leading-none text-brand-700">{g.estudiantes.length}</p>
@@ -156,6 +157,7 @@ function TarjetaLibro({ g, onVer }) {
               <button type="button" onClick={() => onVer(e.salonId)} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-brand-100 hover:text-brand-700">
                 {e.codigo}
               </button>
+              {e.motivo === 'inicia' && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white">New class</span>}
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${chip.c}`}>{chip.t}</span>
             </li>
           )
@@ -189,6 +191,7 @@ export default function PedidoLibros({ filas, onVer }) {
   }, [])
 
   const grupos = useMemo(() => (alumnos ? pedidoLibros(filas, alumnos, plazo) : []), [filas, alumnos, plazo])
+  const vacios = useMemo(() => (alumnos ? salonesSinAlumnos(filas, alumnos) : []), [filas, alumnos])
   const total = grupos.reduce((n, g) => n + g.estudiantes.length, 0)
   if (resumen.ciclos.length === 0) return null
 
@@ -201,9 +204,9 @@ export default function PedidoLibros({ filas, onVer }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Books to order</p>
           <p className="text-lg font-semibold text-slate-900">
-            {!alumnos ? (fallo ? 'Student names could not be loaded' : 'Loading students…') : total === 0 ? 'No books to order in this period' : `${total} ${total === 1 ? 'student needs' : 'students need'} a new book`}
+            {!alumnos ? (fallo ? 'Student names could not be loaded' : 'Reading enrollments…') : total === 0 ? 'No books to order in this period' : `${total} ${total === 1 ? 'student needs' : 'students need'} a new book`}
           </p>
-          <p className="text-sm text-slate-500">Students finishing an even cycle move up a level and need the next level’s book.</p>
+          <p className="text-sm text-slate-500">Students finishing an even cycle need the next level’s book, and planned classrooms need the book of the level they start.</p>
         </div>
         <div role="group" aria-label="Period" className="flex rounded-full bg-slate-100 p-1">
           {PLAZOS.map((p) => (
@@ -222,12 +225,24 @@ export default function PedidoLibros({ filas, onVer }) {
           <Icon name="mail" className="h-4 w-4" /> Request by email
         </Button>
       </div>
+      {!alumnos && !fallo && (
+        <div className="grid gap-4 bg-slate-50/60 p-5 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-44 animate-pulse rounded-2xl bg-white ring-1 ring-brand-100" />
+          ))}
+        </div>
+      )}
       {total > 0 && (
         <div className="grid gap-4 bg-slate-50/60 p-5 md:grid-cols-2 xl:grid-cols-3">
           {grupos.map((g) => (
             <TarjetaLibro key={g.clave} g={g} onVer={onVer} />
           ))}
         </div>
+      )}
+      {vacios.length > 0 && (
+        <p className="border-t border-brand-100 px-5 py-3 text-xs text-slate-500">
+          {vacios.length} planned {vacios.length === 1 ? 'classroom has' : 'classrooms have'} no students yet ({vacios.map((v) => v.codigo).join(', ')}): their books will appear here once students are enrolled.
+        </p>
       )}
       {correo && <CorreoModal grupos={grupos} plazo={plazo} onClose={() => setCorreo(false)} />}
     </Card>

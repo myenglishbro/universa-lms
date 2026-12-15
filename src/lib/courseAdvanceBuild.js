@@ -28,6 +28,19 @@ const KICKOFF = [GS, 'Syllabus presentation', 'Student Handbook presentation', '
 const RCN =
   "(Use part of this session to review each student's report card from the Assessment File. In group classes, meet with students individually in breakout rooms to discuss their performance, share teacher comments, and answer questions. Manage the available time to ensure every student receives individual feedback.)"
 const U1 = ['Lesson A', 'Lesson B', 'Lesson C', 'Lesson D', 'Lesson E', 'Video Journal', 'Conversation Club', 'Workshop']
+const AP60 = [['Lesson A', 'Lesson B (part 1)'], ['Lesson B (part 2)', 'Lesson C (part 1)'], ['Lesson C (part 2)', 'Lesson D (part 1)'], ['Lesson D (part 2)', 'Lesson E', 'Video Journal'], ['Conversation Club', 'Workshop']]
+const ACC90 = [
+  [[0, ['Lesson A', 'Lesson B', 'Lesson C (part 1)']]], [[0, ['Lesson C (part 2)', 'Lesson D', 'Lesson E']]], [[0, ['Video Journal', 'Conversation Club']]],
+  [[0, ['Workshop']], [1, ['Lesson A', 'Lesson B (part 1)']]], [[1, ['Lesson B (part 2)', 'Lesson C', 'Lesson D (part 1)']]], [[1, ['Lesson D (part 2)', 'Lesson E', 'Video Journal']]],
+  [[1, ['Conversation Club', 'Workshop']], [2, ['Lesson A (part 1)']]], [[2, ['Lesson A (part 2)', 'Lesson B', 'Lesson C (part 1)']]], [[2, ['Lesson C (part 2)', 'Lesson D', 'Lesson E']]], [[2, ['Video Journal', 'Conversation Club', 'Workshop']]],
+]
+const ACC180 = [
+  [[0, ['Lesson A', 'Lesson B', 'Lesson C', 'Lesson D', 'Lesson E (part 1)']]],
+  [[0, ['Lesson E (part 2)', 'Video Journal', 'Conversation Club', 'Workshop']], [1, ['Lesson A', 'Lesson B (part 1)']]],
+  [[1, ['Lesson B (part 2)', 'Lesson C', 'Lesson D', 'Lesson E', 'Video Journal']]],
+  [[1, ['Conversation Club', 'Workshop']], [2, ['Lesson A', 'Lesson B', 'Lesson C (part 1)']]],
+  [[2, ['Lesson C (part 2)', 'Lesson D', 'Lesson E', 'Video Journal', 'Conversation Club', 'Workshop']]],
+]
 const STD90 = [
   [[0, ['Lesson A', 'Lesson B (part 1)']]], [[0, ['Lesson B (part 2)', 'Lesson C (part 1)']]], [[0, ['Lesson C (part 2)', 'Lesson D (part 1)']]],
   [[0, ['Lesson D (part 2)', 'Lesson E']]], [[0, ['Video Journal', 'Conversation Club']]], [[0, ['Workshop']], [1, ['Lesson A (part 1)']]],
@@ -40,13 +53,14 @@ const STD90 = [
 // Devuelve null si la duración no tiene Course Advance.
 // `desdeCiclo` / `hastaCiclo` = ciclos que cubre el salón. Si arranca en el segundo del nivel el temario empieza en su primera unidad (7, 13…);
 // si termina en el primero, se corta ahí (sin Boost Week ni examen final, que cierran el nivel). La introducción es solo para alumnos nuevos.
-export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'large', desdeCiclo = null, hastaCiclo = null }) {
+export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'large', desdeCiclo = null, hastaCiclo = null, privado = false }) {
   const L = NIVELES.find((n) => n.id === nivel)
   const per = CLASES_SEMANA[min]
   if (!L || !per) return null
+  if (privado && L.id === 'functional') return null // el curso acelerado privado no existe para Funcional
   const d = min
   const stype = tipo === 'continuo' ? 'cont' : 'new'
-  const proj = grupo === 'small' ? 25 : 30
+  const proj = privado ? 15 : grupo === 'small' ? 25 : 30
   const two = L.cycles.length > 1
   const lvId = L.id
   const evalN = Math.ceil((45 + WT) / d)
@@ -54,15 +68,17 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
   const ses = []
   const introAll = INTRO.flat()
   const introSes =
-    d === 90
+    !privado && d === 90
       ? lvId === 'functional' || stype !== 'cont'
         ? [[GS, 'Syllabus presentation'], ['Student Handbook presentation', 'Academic Calendar presentation + key dates', 'In-Class Practice and Diagnostic Assessment'], ['Platform walkthrough: Spark and Classroom', 'In-Class Practice and Diagnostic Assessment']]
         : [[GS, 'Syllabus presentation', 'Student Handbook presentation'], ['Academic Calendar presentation + key dates', 'Platform walkthrough: Spark and Classroom', 'In-Class Practice and Diagnostic Assessment']]
       : d === 180
         ? [stype === 'cont' ? KICKOFF : [GS, ...introAll.filter((t) => t !== 'Presentation (Canva slides)')]]
-        : d > 60
-          ? [introAll.slice(0, 3), introAll.slice(3)]
-          : INTRO
+        : d === 120 && privado
+          ? [introAll]
+          : d > 60
+            ? [introAll.slice(0, 3), introAll.slice(3)]
+            : INTRO
   introSes.forEach((ls, i) =>
     ses.push({
       kind: 'intro',
@@ -70,7 +86,7 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
       section: i === 0
         ? d === 180 && stype === 'cont'
           ? { title: 'Level Kick-off', sub: `CYCLE ${cyc(0)} · INTRO MODULE · CONTINUING STUDENTS` }
-          : { title: 'Introduction', sub: `CYCLE ${cyc(0)} · INTRO MODULE · ${introSes.length} INTRODUCTORY ${introSes.length > 1 ? 'CLASSES' : 'CLASS'}${d === 180 || d === 90 ? (stype === 'cont' && lvId !== 'functional' && d === 90 ? ' · CONTINUING STUDENTS' : ' · NEW STUDENTS') : ''}` }
+          : { title: 'Introduction', sub: `CYCLE ${cyc(0)} · INTRO MODULE · ${introSes.length} INTRODUCTORY ${introSes.length > 1 ? 'CLASSES' : 'CLASS'}${d === 180 || (!privado && d === 90) ? (stype === 'cont' && lvId !== 'functional' && d === 90 ? ' · CONTINUING STUDENTS' : ' · NEW STUDENTS') : ''}` }
         : null,
     }),
   )
@@ -86,14 +102,47 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
   let inicioSegundoCiclo = ses.length
   for (let m = 0; m < 4; m++) {
     if (m === 2) inicioSegundoCiclo = ses.length
-    if (d === 90) {
-      STD90.forEach((cl) => {
+    if ((privado && (d === 180 || d === 90)) || (!privado && d === 90)) {
+      ;(privado ? (d === 90 ? ACC90 : ACC180) : STD90).forEach((cl) => {
         const groups = cl.map(([k, acts]) => ({ u: m * 3 + k + 1, acts }))
         const newU = groups.find((g) => g.u > shownU)
         let section = null
         if (newU) { shownU = newU.u; section = unitSection(newU.u, m) }
         const mixed = groups.length > 1
         ses.push({ kind: 'unit', units: groups.map((g) => g.u), section, lines: groups.flatMap((g) => g.acts.map((t, i) => ({ t: (mixed && i === 0 ? `Unit ${pad(g.u)} · ` : '') + t, fw: 400 }))) })
+      })
+    } else if (privado) {
+      // Acelerado privado a 60 o 120 min: cada unidad en 5 bloques (AP60); a 120 min se juntan de dos en dos y se completa con un repaso.
+      const slots = []
+      for (let k = 0; k < 3; k++) AP60.forEach((acts) => slots.push({ u: m * 3 + k + 1, acts }))
+      const cls = []
+      if (d === 120) {
+        if (slots.length % 2) slots.push({ u: 0, acts: ['Units Feedback / Reinforcement'] })
+        for (let i = 0; i < slots.length; i += 2) cls.push([slots[i], slots[i + 1]])
+      } else slots.forEach((x) => cls.push([x]))
+      cls.forEach((parts) => {
+        const groups = []
+        parts.forEach((p) => {
+          const g = groups[groups.length - 1]
+          if (g && g.u === p.u) g.acts.push(...p.acts)
+          else groups.push({ u: p.u, acts: [...p.acts] })
+        })
+        const newU = groups.find((g) => g.u && g.u > shownU)
+        let section = null
+        if (newU) { shownU = newU.u; section = unitSection(newU.u, m) }
+        const mixed = groups.length > 1
+        if (d === 120) {
+          groups.forEach((g) => {
+            const out = []
+            g.acts.forEach((t) => {
+              const mt = t.match(/^(.*) \(part 2\)$/)
+              if (mt && out.length && out[out.length - 1] === `${mt[1]} (part 1)`) out[out.length - 1] = mt[1]
+              else out.push(t)
+            })
+            g.acts = out
+          })
+        }
+        ses.push({ kind: 'unit', units: groups.map((g) => g.u).filter(Boolean), section, lines: groups.flatMap((g) => g.acts.map((t, i) => ({ t: (mixed && g.u && i === 0 ? `Unit ${pad(g.u)} · ` : '') + t, fw: 400 }))) })
       })
     } else if (d === 60) {
       for (let k = 0; k < 3; k++) {
@@ -140,8 +189,8 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
     const ln = (t, mn, fw = 700) => ({ t, fw, m: `${mn} min` })
     const closing = { title: `Module ${pad(m + 1)} Closing`, sub: `CYCLE ${cyc(m)} · MODULE ${pad(m + 1)} · PROJECT, UNITS REVIEW, MODULE TEST, WRITING TEST, MODULE REVIEW SESSION` }
     if (d === 180) {
-      const ur = (cycEnd ? 50 : 55) - proj
-      const mr = cycEnd ? 40 : 35
+      const ur = (privado ? (cycEnd ? 40 : 45) : cycEnd ? 50 : 55) - proj
+      const mr = privado ? (cycEnd ? 50 : 45) : cycEnd ? 40 : 35
       ses.push({ kind: 'project', lines: [ln(`PROJECT ${m + 1} (Units ${pad(m * 3 + 1)}-${lu})`, proj), ln(`UNITS REVIEW ${m + 1} — review before Module Test ${m + 1}`, ur), ln(`MODULE TEST ${m + 1} (SPARK)`, 45), ln(`WRITING TEST ${m + 1}`, WT), ln(`MODULE REVIEW SESSION ${m + 1}`, mr), ...(cycEnd ? [{ t: RCN, fw: 400 }] : [])], section: closing })
       finalModulo(m)
       continue
@@ -154,7 +203,7 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
       const MR = `MODULE REVIEW SESSION ${m + 1}`
       const FBt = 'Units Feedback / Reinforcement'
       const MRN = cycEnd ? [{ t: RCN, fw: 400 }] : []
-      const longClose = d === 90 && (lvId === 'functional' ? m === 3 : m === 1 || m === 3)
+      const longClose = !privado && d === 90 && (lvId === 'functional' ? m === 3 : m === 1 || m === 3)
       const C = longClose
         ? [[ln(P, proj), ln(UR, 90 - proj)], [ln(MT, 45), ln(WTt, WT), ln(FBt, 45 - WT, 400)], [ln(MR, 90), ...MRN]]
         : d === 120
@@ -188,7 +237,7 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
     const breakout = { t: '(The instructor will host individual breakout rooms to guide students through their results, providing feedback on strengths and areas for growth)', fw: 400 }
     const finalSec = { title: 'Final Remediation Exam + Review and Feedback', sub: `CYCLE ${cyc(3)} · FINAL MODULE` }
     if (d === 180) {
-      ses.push({ kind: 'final', dur: 180, lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: '125 min' }, breakout], section: finalSec, ...reportCard })
+      ses.push({ kind: 'final', dur: privado ? 90 : 180, lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: `${privado ? 45 : 125} min` }, breakout], section: finalSec, ...reportCard })
     } else if (d > 60) {
       ses.push({ kind: 'final', lines: [{ t: 'Final Remediation Exam', fw: 700, m: '45 min' }, ...(d === 120 ? [{ t: 'Units Feedback / Reinforcement', fw: 400, m: '15 min' }] : []), { t: 'Review and Feedback: Grade Reports and Academic Progress', fw: 700, m: `${d === 120 ? 60 : 45} min` }, breakout], section: finalSec, ...reportCard })
     } else {
@@ -228,6 +277,7 @@ export function generarCourseAdvance({ nivel, min, tipo = 'nuevo', grupo = 'larg
     semanas: Math.ceil(ses.length / per),
     horas,
     minutos: d,
+    modalidad: privado ? 'Accelerated · Private 1 to 1' : 'Standard · Group',
     porSemana: per,
     evaluaciones: { proyecto: proj, moduleTest: 45, writing: WT },
   }
