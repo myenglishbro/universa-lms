@@ -43,3 +43,14 @@ test('salones planificados piden el libro del nivel en que arrancan', () => {
   assert.deepEqual(g.map((x) => [x.libro, x.estudiantes[0].motivo]), [['World English 1', 'inicia']])
   assert.match(correoPedido(g).cuerpo, /Eva — salón SAL-9, inicia 01\/01\/2999/)
 })
+
+test('salones por abrir sin estudiantes, sin fecha o sin ciclo, y recién iniciados', () => {
+  const hoy = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10)
+  const filas = [
+    { salon: { id: 1, codigo: 'SAL-1', nombre: 'A', estado: 'pendiente', cicloDesde: '', nivel: 'Básico', fechaInicio: '', capacidad: 8 }, a: { dias: null, fin: null } },
+    { salon: { id: 2, codigo: 'SAL-2', nombre: 'B', estado: 'en_curso', cicloDesde: 3, cicloHasta: 3, nivel: 'Intermedio', fechaInicio: hoy }, a: { dias: 40, fin: '2999-01-01' } },
+  ]
+  const g = pedidoLibros(filas, { 2: ['Luz'] }, 30)
+  assert.deepEqual(g.map((x) => [x.libro, x.estudiantes.length, x.porAbrir.length]), [['World English 1', 0, 1], ['World English 2', 1, 0]])
+  assert.match(correoPedido(g).cuerpo, /Salón SAL-1 por abrir/)
+})

@@ -5,7 +5,7 @@ import Icon from '../ui/Icon'
 import Modal from '../ui/Modal'
 import { inputClass } from '../ui/Field'
 import { listarAlumnosActivos } from '../../services/salones'
-import { correoPedido, pedidoLibros, resumenCambioLibro, salonesSinAlumnos } from '../../lib/cambioLibro'
+import { correoPedido, pedidoLibros, resumenCambioLibro } from '../../lib/cambioLibro'
 import { formatFecha } from '../../lib/salones'
 
 const PLAZOS = [
@@ -163,6 +163,18 @@ function TarjetaLibro({ g, onVer }) {
           )
         })}
       </ul>
+      {g.porAbrir.length > 0 && (
+        <div className="mx-4 mb-3 mt-1 space-y-1.5 rounded-xl border border-dashed border-brand-200 bg-brand-50/50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-700">Opening soon · no students yet</p>
+          {g.porAbrir.map((x) => (
+            <div key={x.salonId} className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <button type="button" onClick={() => onVer(x.salonId)} className="rounded-md bg-white px-2 py-0.5 font-medium text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100">{x.codigo}</button>
+              <span className="min-w-0 flex-1 truncate">{x.salon}</span>
+              <span>{x.fecha ? `Starts ${formatFecha(x.fecha)}` : 'No start date'}{x.capacidad ? ` · up to ${x.capacidad}` : ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
       {g.estudiantes.length > 6 && (
         <button type="button" onClick={() => setTodos(!todos)} className="border-t border-slate-100 py-2 text-xs font-medium text-brand-700 hover:bg-brand-50">
           {todos ? 'Show fewer' : `Show all ${g.estudiantes.length}`}
@@ -191,8 +203,8 @@ export default function PedidoLibros({ filas, onVer }) {
   }, [])
 
   const grupos = useMemo(() => (alumnos ? pedidoLibros(filas, alumnos, plazo) : []), [filas, alumnos, plazo])
-  const vacios = useMemo(() => (alumnos ? salonesSinAlumnos(filas, alumnos) : []), [filas, alumnos])
   const total = grupos.reduce((n, g) => n + g.estudiantes.length, 0)
+  const porAbrir = grupos.reduce((n, g) => n + g.porAbrir.length, 0)
   if (resumen.ciclos.length === 0) return null
 
   return (
@@ -204,7 +216,7 @@ export default function PedidoLibros({ filas, onVer }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Books to order</p>
           <p className="text-lg font-semibold text-slate-900">
-            {!alumnos ? (fallo ? 'Student names could not be loaded' : 'Reading enrollments…') : total === 0 ? 'No books to order in this period' : `${total} ${total === 1 ? 'student needs' : 'students need'} a new book`}
+            {!alumnos ? (fallo ? 'Student names could not be loaded' : 'Reading enrollments…') : total === 0 && porAbrir === 0 ? 'No books to order in this period' : total === 0 ? `${porAbrir} ${porAbrir === 1 ? 'classroom opens' : 'classrooms open'} soon, no students enrolled yet` : `${total} ${total === 1 ? 'student needs' : 'students need'} a book${porAbrir > 0 ? ` · ${porAbrir} ${porAbrir === 1 ? 'classroom' : 'classrooms'} opening soon` : ''}`}
           </p>
           <p className="text-sm text-slate-500">Students finishing an even cycle need the next level’s book, and planned classrooms need the book of the level they start.</p>
         </div>
@@ -221,7 +233,7 @@ export default function PedidoLibros({ filas, onVer }) {
             </button>
           ))}
         </div>
-        <Button onClick={() => setCorreo(true)} disabled={total === 0}>
+        <Button onClick={() => setCorreo(true)} disabled={grupos.length === 0}>
           <Icon name="mail" className="h-4 w-4" /> Request by email
         </Button>
       </div>
@@ -232,17 +244,12 @@ export default function PedidoLibros({ filas, onVer }) {
           ))}
         </div>
       )}
-      {total > 0 && (
+      {grupos.length > 0 && (
         <div className="grid gap-4 bg-slate-50/60 p-5 md:grid-cols-2 xl:grid-cols-3">
           {grupos.map((g) => (
             <TarjetaLibro key={g.clave} g={g} onVer={onVer} />
           ))}
         </div>
-      )}
-      {vacios.length > 0 && (
-        <p className="border-t border-brand-100 px-5 py-3 text-xs text-slate-500">
-          {vacios.length} planned {vacios.length === 1 ? 'classroom has' : 'classrooms have'} no students yet ({vacios.map((v) => v.codigo).join(', ')}): their books will appear here once students are enrolled.
-        </p>
       )}
       {correo && <CorreoModal grupos={grupos} plazo={plazo} onClose={() => setCorreo(false)} />}
     </Card>
