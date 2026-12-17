@@ -91,5 +91,5 @@ export function aplicarCambios(generado, cambios) {
     return { ...clase, firma, lines: lineas ?? clase.lines, editado: salon ? 'salon' : base ? 'base' : null, hayBase: Boolean(base) }
   })
   const filas = ca.filas.map((f) => (f.tipo === 'clase' ? { ...f, lines: clases[f.numero - 1].lines, editado: clases[f.numero - 1].editado } : f))
-  return { ...ca, clases, filas, firmaCurso: firmaGenerado, ordenado: orden ? (orden.de_salon ? 'salon' : 'base') : null }
+  return { ...ca, clases, filas, totalGenerado: generado.clases.length, firmaCurso: firmaGenerado, ordenado: orden ? (orden.de_salon ? 'salon' : 'base') : null }
 }
