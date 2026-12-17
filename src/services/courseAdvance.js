@@ -67,3 +67,9 @@ export async function guardarCambioCourseAdvance({ salonId, clase = null, firma 
   if (error) throw new Error(error.code === 'PGRST202' ? 'The database is not ready yet: run 20270112100000_course_advance_cambios.sql in Supabase.' : error.message)
   window.dispatchEvent(new Event(CAMBIO_COURSE_ADVANCE))
 }
+
+// Todas las clases del salón (pasadas y futuras) para numerarlas en el calendario del estudiante. Sin la función, lista vacía.
+export async function sesionesCourseAdvance(salonId) {
+  const { data, error } = await supabase.rpc('course_advance_sesiones', { p_salon: salonId })
+  return error ? [] : (data ?? [])
+}

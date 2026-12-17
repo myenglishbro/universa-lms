@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import Icon from '../ui/Icon'
+import ContenidoClase from '../courseAdvance/ContenidoClase'
 import { diaMes, nombreDia } from '../../lib/agenda'
 import { cuando, hoyISO } from '../../lib/calendario'
 
@@ -7,10 +8,10 @@ const pad = (n) => String(n).padStart(2, '0')
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
-export function FilaClase({ c, hoy = hoyISO() }) {
+export function FilaClase({ c, hoy = hoyISO(), contenido = null }) {
   const grupal = c.origen === 'grupal'
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-brand-100 bg-white p-3">
+    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-white p-3">
       <div className={`w-14 shrink-0 rounded-lg py-1.5 text-center ${c.fecha === hoy ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-800'}`}>
         <p className="text-[10px] font-medium uppercase opacity-80">{nombreDia(c.fecha).slice(0, 3)}</p>
         <p className="text-sm font-semibold">{diaMes(c.fecha)}</p>
@@ -27,12 +28,13 @@ export function FilaClase({ c, hoy = hoyISO() }) {
       <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${grupal ? 'bg-brand-100 text-brand-700' : 'bg-peach-100 text-peach-700'}`}>
         {c.fecha === hoy ? 'Today' : grupal ? 'Group' : 'Private'}
       </span>
+      {contenido && <ContenidoClase item={contenido} className="basis-full" />}
     </li>
   )
 }
 
 // Calendario mensual con las clases del estudiante marcadas; al elegir un día se listan sus clases.
-export default function CalendarioClases({ clases, titulo = 'Class calendar', vacio = 'There are no classes scheduled for now.' }) {
+export default function CalendarioClases({ clases, titulo = 'Class calendar', vacio = 'There are no classes scheduled for now.', contenido = null }) {
   const hoy = hoyISO()
   const [mes, setMes] = useState({ y: Number(hoy.slice(0, 4)), m: Number(hoy.slice(5, 7)) - 1 })
   const [elegido, setElegido] = useState(null)
@@ -122,7 +124,7 @@ export default function CalendarioClases({ clases, titulo = 'Class calendar', va
         ) : (
           <ul className="space-y-2">
             {delDia.map((c) => (
-              <FilaClase key={`${c.origen}:${c.id}`} c={c} hoy={hoy} />
+              <FilaClase key={`${c.origen}:${c.id}`} c={c} hoy={hoy} contenido={contenido?.get(c.id) ?? null} />
             ))}
           </ul>
         )}

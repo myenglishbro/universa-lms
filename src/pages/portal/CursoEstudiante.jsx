@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import AsistenciaEstudiante from '../../components/portal/AsistenciaEstudiante'
-import CalendarioClases from '../../components/portal/CalendarioClases'
+import CalendarioCurso from '../../components/portal/CalendarioCurso'
 import ContenidoCurso from '../../components/portal/ContenidoCurso'
 import ResumenCurso from '../../components/portal/ResumenCurso'
 import Badge from '../../components/ui/Badge'
@@ -112,7 +112,7 @@ export default function CursoEstudiante({ curso, proximas = [], onVolver, vistaP
         {tab === 'contenido' && (
           <ContenidoCurso secciones={secciones} cargando={contenido.cargando} elegida={elegida} onElegir={setElegida} vistas={vistas} onMarcar={marcar} errorMarca={errorMarca} />
         )}
-        {tab === 'calendario' && <CalendarioClases clases={mias} titulo="Calendar of this course" />}
+        {tab === 'calendario' && <CalendarioCurso curso={curso} proximas={mias} />}
         {tab === 'ejercicios' && <EjerciciosEstudiante salonId={curso.salon_id} />}
         {tab === 'notas' && <MisCalificaciones salonId={curso.salon_id} servicio={evaluaciones} />}
         {tab === 'asistencia' &&
