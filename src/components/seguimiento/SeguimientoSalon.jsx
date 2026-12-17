@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState } from 'react'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -81,6 +81,8 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
   const activo = filtro ?? (grupos.hacer.length ? 'hacer' : grupos.proximas.length ? 'proximas' : 'todas')
   // «Held» y «To do» de la más reciente a la más antigua; «Upcoming» y «All» en el orden del calendario.
   const lista = activo === 'dadas' || activo === 'hacer' ? [...grupos[activo]].reverse() : grupos[activo]
+  const siguiente = grupos.proximas[0]?.sesion_id // la próxima clase del salón se destaca
+  const mesDe = (c) => new Date(`${c.fecha}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   const elegir = (id) => {
     setFiltro(id)
     setMostrar(POR_PAGINA)
@@ -147,13 +149,18 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                 {activo === 'hacer' ? 'Nothing to do: every class is recorded.' : 'There are no classes in this view.'}
               </li>
             )}
-            {lista.slice(0, mostrar).map((c) => {
+            {lista.slice(0, mostrar).map((c, i, visibles) => {
               const r = REGISTRO[c.estado_registro]
               const f = new Date(`${c.fecha}T00:00:00Z`)
               const urgente = c.estado_registro === 'pendiente'
+              const esSiguiente = c.sesion_id === siguiente
               return (
-                <li key={c.sesion_id} className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 ${urgente ? 'bg-peach-50/30' : ''}`}>
-                  <div className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${urgente ? 'bg-peach-100 text-peach-800' : c.estado_registro === 'registrada' ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'}`}>
+                <Fragment key={c.sesion_id}>
+                {(i === 0 || mesDe(c) !== mesDe(visibles[i - 1])) && (
+                  <li className="bg-slate-50 px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest text-brand-700">{mesDe(c)}</li>
+                )}
+                <li className={`flex flex-wrap items-start gap-x-4 gap-y-2 border-l-4 px-4 py-4 transition hover:bg-slate-50/60 ${esSiguiente ? 'border-l-brand-600 bg-brand-50/50' : urgente ? 'border-l-peach-500 bg-peach-50/30' : 'border-l-transparent'}`}>
+                  <div className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${esSiguiente ? 'bg-brand-600 text-white' : urgente ? 'bg-peach-100 text-peach-800' : c.estado_registro === 'registrada' ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600'}`}>
                     <span className="text-lg font-bold">{f.getUTCDate()}</span>
                     <span className="mt-0.5 text-[11px] font-semibold uppercase">{f.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}</span>
                   </div>
@@ -163,7 +170,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                       <span className="text-slate-500">
                         {f.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })} · {hora(c.hora_inicio)}–{hora(c.hora_fin)}
                       </span>
-                      <Badge color={r.color}>{r.label}</Badge>
+                      {esSiguiente ? <Badge color="brand">Next class</Badge> : c.estado_registro !== 'proxima' && <Badge color={r.color}>{r.label}</Badge>}
                       {sinGrabacion(c) && <Badge color="peach">No recording</Badge>}
                       {c.tipo === 'recuperacion' && <Badge color="slate">Make-up</Badge>}
                       {reemplazoPorSesion.has(c.sesion_id) && <Badge color="slate">Substitute: {reemplazoPorSesion.get(c.sesion_id).docente}</Badge>}
@@ -179,7 +186,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                     ) : (
                       urgente && <p className="mt-1 text-xs text-slate-500">Already held: record attendance and the topic.</p>
                     )}
-                    <ContenidoClase item={contenido.get(c.sesion_id)} className="mt-1" />
+                    <ContenidoClase item={contenido.get(c.sesion_id)} className="mt-2" />
                     {marcas.datos !== null && (
                       <MarcaDocente clase={c} marca={marcaPorSesion.get(c.sesion_id) ?? null} pagada={clasesPagadas.has(c.sesion_id)} hoy={hoy} puedeMarcar={marcaYo(reemplazoPorSesion.get(c.sesion_id))} servicio={servicio} onCambio={marcas.recargar} />
                     )}
@@ -195,6 +202,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                     </Button>
                   )}
                 </li>
+                </Fragment>
               )
             })}
             {lista.length > mostrar && (

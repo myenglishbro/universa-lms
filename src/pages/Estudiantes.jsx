@@ -19,6 +19,18 @@ import { estadoPaquete, minutosTexto } from '../lib/paquetes'
 import { formatFecha } from '../lib/salones'
 import * as servicioReal from '../services/personas'
 
+// Iniciales para el círculo de cada estudiante.
+const iniciales = (nombre) => String(nombre ?? '').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+
+const FILTROS = [
+  ['activos', 'Active', 'users'],
+  [SIN_MATRICULA, 'No classroom', 'alert'],
+  ['inactivos', 'Inactive', 'eyeoff'],
+  ['todos', 'All', 'list'],
+]
+
+const POR_PAGINA = 8
+
 // Estudiantes (tabla alumnos): búsqueda, alta/edición y ficha con sus salones y paquetes privados.
 export default function Estudiantes({ data, salones, paquetes, puedeEditar, estudianteInicialId = null, onVerSalon, onVerPaquete, onCambio, servicio = servicioReal }) {
   const { estudiantes, matriculas, cargando, error } = data
@@ -29,15 +41,16 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
   const [modal, setModal] = useState(null)
   const [importando, setImportando] = useState(false)
   const [accesos, setAccesos] = useState(false)
+  const [pagina, setPagina] = useState(0)
 
   const salonDe = (id) => salones.find((s) => s.id === id)
   const activasDe = (id) => matriculasDeAlumno(matriculas, id).filter((m) => m.estado === 'activa')
 
-  const visibles = estudiantes.filter(
-    (e) =>
-      coincideTexto(e, busqueda) &&
-      (filtro === 'todos' || (filtro === 'activos' && e.activo) || (filtro === 'inactivos' && !e.activo) || (filtro === SIN_MATRICULA && e.activo && activasDe(e.id).length === 0)),
-  )
+  const enFiltro = (e, f) => f === 'todos' || (f === 'activos' && e.activo) || (f === 'inactivos' && !e.activo) || (f === SIN_MATRICULA && e.activo && activasDe(e.id).length === 0)
+  const visibles = estudiantes.filter((e) => coincideTexto(e, busqueda) && enFiltro(e, filtro))
+  const paginas = Math.max(1, Math.ceil(visibles.length / POR_PAGINA))
+  const actual = Math.min(pagina, paginas - 1) // si la lista se achica, no queda una página vacía
+  const enPagina = visibles.slice(actual * POR_PAGINA, (actual + 1) * POR_PAGINA)
   const detalle = estudiantes.find((e) => e.id === detalleId)
 
   // Acceso de MaskPark: solo lo puede leer un administrador; la contraseña no se muestra hasta pedirlo.
@@ -122,7 +135,7 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
               </div>
               {puedeEditar && plataforma && (
                 <div className="sm:col-span-3">
-                  <dt className="text-xs uppercase text-slate-500">Plataforma MaskPark</dt>
+                  <dt className="text-xs uppercase text-slate-500">SPARK access</dt>
                   <dd className="text-sm text-slate-900">
                     Username: <span className="font-medium">{plataforma.usuario}</span>
                     {plataforma.clave && (
@@ -216,37 +229,53 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
         </>
       ) : (
         <>
-          <PageHeader
-            title="Students"
-            description={cargando ? 'Loading…' : `${estudiantes.filter((e) => e.activo).length} active · ${estudiantes.length} registered`}
-            action={
-              puedeEditar && (
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={() => setAccesos(true)} disabled={cargando || Boolean(error)}>
-                    Create access
-                  </Button>
-                  <Button variant="secondary" onClick={() => setImportando(true)} disabled={cargando || Boolean(error)}>
-                    <Icon name="up" className="h-4 w-4" /> Import JSON
-                  </Button>
-                  <Button onClick={() => setForm({ estudiante: null })} disabled={cargando || Boolean(error)}>
-                    <Icon name="plus" className="h-4 w-4" /> New student
-                  </Button>
-                </div>
-              )
-            }
-          />
+          <PageHeader title="Students" description={cargando ? 'Loading…' : `${estudiantes.filter((e) => e.activo).length} active · ${estudiantes.length} registered`} />
+          {puedeEditar && (
+            <div className="mb-5 grid gap-3 sm:grid-cols-3">
+              {[
+                { titulo: 'New student', detalle: 'Register one person', icono: 'userplus', accion: () => setForm({ estudiante: null }), principal: true },
+                { titulo: 'Create access', detalle: 'Portal sign-in for a classroom', icono: 'key', accion: () => setAccesos(true) },
+                { titulo: 'Import list', detalle: 'Upload many students (JSON)', icono: 'inbox', accion: () => setImportando(true) },
+              ].map((x) => (
+                <button
+                  key={x.titulo}
+                  type="button"
+                  onClick={x.accion}
+                  disabled={cargando || Boolean(error)}
+                  className={`group flex items-center gap-3 rounded-2xl p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-50 ${x.principal ? 'bg-gradient-to-br from-brand-600 to-brand-900 text-white' : 'border border-brand-100 bg-white hover:border-brand-500'}`}
+                >
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${x.principal ? 'bg-white/20' : 'bg-brand-50 text-brand-600'}`}>
+                    <Icon name={x.icono} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className={`block text-sm font-bold ${x.principal ? '' : 'text-slate-900'}`}>{x.titulo}</span>
+                    <span className={`block text-xs ${x.principal ? 'text-white/80' : 'text-slate-500'}`}>{x.detalle}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           <Card>
-            <div className="flex flex-wrap gap-3 border-b border-slate-200 p-4">
-              <div className="relative min-w-56 flex-1 sm:max-w-xs">
+            <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">
+              <div className="relative min-w-64 flex-1">
                 <Icon name="search" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Search by name, document, email or mobile" className={`${inputClass} pl-9`} />
+                <input value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(0) }} placeholder="Search by name, document, email or mobile" className={`${inputClass} pl-9`} />
               </div>
-              <select value={filtro} onChange={(e) => setFiltro(e.target.value)} className={`${inputClass} w-auto`} aria-label="Filter students">
-                <option value="activos">Active</option>
-                <option value={SIN_MATRICULA}>No classroom</option>
-                <option value="inactivos">Inactive</option>
-                <option value="todos">All</option>
-              </select>
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter students">
+                {FILTROS.map(([id, texto, icono]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={filtro === id}
+                    onClick={() => { setFiltro(id); setPagina(0) }}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${filtro === id ? 'bg-brand-600 text-white' : 'bg-slate-50 text-slate-600 hover:bg-brand-50 hover:text-brand-700'}`}
+                  >
+                    <Icon name={icono} className="h-3.5 w-3.5" /> {texto}
+                    <span className={`rounded-full px-1.5 text-[11px] ${filtro === id ? 'bg-white/25' : 'bg-white text-slate-500'}`}>{estudiantes.filter((e) => enFiltro(e, id)).length}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             {cargando ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">Loading students…</p>
@@ -269,23 +298,95 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {visibles.map((e) => {
-                      const sal = activasDe(e.id).map((m) => salonDe(m.salon_id)?.nombre).filter(Boolean)
+                    {enPagina.map((e) => {
+                      const sal = activasDe(e.id).map((m) => salonDe(m.salon_id)).filter(Boolean)
                       const nPaq = paquetes.filter((p) => p.alumno_id === e.id && p.estado === 'activo').length
                       return (
-                        <tr key={e.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setDetalleId(e.id)}>
-                          <td className="px-4 py-2.5 font-medium text-slate-900">
-                            {e.nombre} {!e.activo && <Badge color="slate">Inactivo</Badge>}
+                        <tr key={e.id} className="group cursor-pointer transition hover:bg-brand-50/50" onClick={() => setDetalleId(e.id)}>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${e.activo ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-400'}`}>
+                                {iniciales(e.nombre)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-slate-900">
+                                  {e.nombre} {!e.activo && <Badge color="slate">Inactive</Badge>}
+                                </p>
+                                {e.numero_documento ? (
+                                  <p className="text-xs text-slate-400">{etiquetaTipoDocumento(e.tipo_documento)} · {e.numero_documento}</p>
+                                ) : (
+                                  <p className="flex items-center gap-1 text-xs font-medium text-peach-700">
+                                    <Icon name="alert" className="h-3 w-3" /> No document
+                                  </p>
+                                )}
+                              </div>
+                            </div>
                           </td>
-                          <td data-label="Contact" className="px-4 py-2.5 text-slate-600">{e.correo || e.telefono || '—'}</td>
-                          <td data-label="Classrooms" className="px-4 py-2.5 text-slate-600">{sal.length ? sal.join(', ') : <span className="text-slate-400">No classroom</span>}</td>
-                          <td data-label="Packages" className="px-4 py-2.5 text-slate-600">{nPaq ? `${nPaq} active` : '—'}</td>
-                          <td data-acciones className="whitespace-nowrap px-4 py-2.5 text-right text-brand-700">View</td>
+                          <td data-label="Contact" className="px-4 py-3 text-slate-600">
+                            <p className="flex items-center gap-1.5">
+                              <Icon name="mail" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              {e.correo ? <span className="break-all">{e.correo.toLowerCase()}</span> : <span className="font-medium text-peach-700">No email</span>}
+                            </p>
+                            {e.telefono && (
+                              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
+                                <Icon name="phone" className="h-3.5 w-3.5 shrink-0" /> {e.telefono}
+                              </p>
+                            )}
+                          </td>
+                          <td data-label="Classrooms" className="px-4 py-3">
+                            {sal.length ? (
+                              <div className="flex flex-col items-start gap-1">
+                                {sal.map((x) => (
+                                  <span key={x.id} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">
+                                    <Icon name="building" className="h-3.5 w-3.5 shrink-0 text-brand-500" /> {x.nombre}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg bg-peach-50 px-2 py-1 text-xs font-medium text-peach-700">
+                                <Icon name="alert" className="h-3.5 w-3.5" /> No classroom
+                              </span>
+                            )}
+                          </td>
+                          <td data-label="Packages" className="px-4 py-3">
+                            {nPaq ? (
+                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700">
+                                <Icon name="clock" className="h-3.5 w-3.5" /> {nPaq} active
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                          </td>
+                          <td data-acciones className="whitespace-nowrap px-4 py-3 text-right">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 px-3 py-1 text-xs font-medium text-brand-700 group-hover:bg-brand-600 group-hover:text-white">
+                              <Icon name="eye" className="h-3.5 w-3.5" /> View
+                            </span>
+                          </td>
                         </tr>
                       )
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {!cargando && !error && visibles.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+                <span>
+                  {actual * POR_PAGINA + 1}–{actual * POR_PAGINA + enPagina.length} of {visibles.length} students
+                </span>
+                {paginas > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={actual === 0} onClick={() => setPagina(actual - 1)}>
+                      <Icon name="back" className="h-3.5 w-3.5" /> Previous
+                    </Button>
+                    <span className="text-xs">
+                      Page {actual + 1} of {paginas}
+                    </span>
+                    <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={actual === paginas - 1} onClick={() => setPagina(actual + 1)}>
+                      Next <Icon name="back" className="h-3.5 w-3.5 rotate-180" />
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </Card>

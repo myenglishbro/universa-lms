@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
+import { claveDeEstudiante, usuarioSpark } from '../../lib/clave'
 import { calcularEdad, errorDocumento, generos, paises, tiposDocumento } from '../../lib/estudiantes'
 import { hoyLima } from '../../lib/salones'
 import * as servicioReal from '../../services/personas'
@@ -18,7 +19,8 @@ function Seccion({ titulo, subtitulo, children }) {
   )
 }
 
-// Alta y edición de estudiantes: datos personales, contacto y acceso a MaskPark (la contraseña solo la ven los administradores).
+// Alta y edición de estudiantes: datos personales, contacto y acceso a SPARK, que se genera solo mientras se escribe
+// (la contraseña solo la ven los administradores). En la base el acceso se sigue llamando «maskpark».
 // Supabase rechaza nombre, correo, teléfono, documento o usuario de MaskPark repetidos y el mensaje se muestra aquí.
 export default function EstudianteForm({ estudiante, onSave, onClose, servicio = servicioReal }) {
   const [v, setV] = useState({
@@ -40,7 +42,10 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
   // Estado de la carga del acceso de MaskPark: mientras carga no se puede guardar, y si no se pudo leer no se envía (así nunca se borra por error).
   const [plataforma, setPlataforma] = useState(estudiante ? 'cargando' : 'ok') // 'cargando' | 'ok' | 'error'
   const [tieneClave, setTieneClave] = useState(false) // ya hay una contraseña guardada (no se muestra: vacío = conservarla)
-  const [verClave, setVerClave] = useState(false)
+  const [verClave, setVerClave] = useState(!estudiante)
+  const [guardado, setGuardado] = useState(false) // ya hay un acceso guardado: no se pisa con el generado
+  const [escrito, setEscrito] = useState({}) // campos del acceso corregidos a mano
+  const [copiado, setCopiado] = useState(false)
   const [errores, setErrores] = useState({})
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -57,6 +62,7 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
         if (p) {
           setV((x) => ({ ...x, maskparkUsuario: p.usuario ?? '' }))
           setTieneClave(Boolean(p.clave))
+          setGuardado(true)
         }
         setPlataforma('ok')
       })
@@ -68,6 +74,23 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
 
   const edad = calcularEdad(v.fechaNacimiento)
 
+  // Usuario: nombre completo en mayúsculas sin espacios. Contraseña: documento + iniciales + «_».
+  const datosClave = { nombres: v.nombres, apellidos: v.apellidos, numero_documento: v.numeroDocumento }
+  const automatico = plataforma === 'ok' && !guardado
+  const usuario = automatico && !escrito.usuario ? usuarioSpark(datosClave) : v.maskparkUsuario
+  const clave = automatico && !escrito.clave ? claveDeEstudiante(datosClave) : v.maskparkClave
+  const escribir = (campo) => (e) => {
+    setEscrito((x) => ({ ...x, [campo]: true }))
+    setCopiado(false)
+    cambiar(e)
+  }
+  const generar = () => {
+    setV((x) => ({ ...x, maskparkUsuario: usuarioSpark(datosClave), maskparkClave: claveDeEstudiante(datosClave) }))
+    setEscrito({ usuario: true, clave: true })
+    setVerClave(true)
+    setCopiado(false)
+  }
+
   const validar = () => {
     const e = {}
     if (!v.nombres.trim()) e.nombres = 'Required'
@@ -75,7 +98,7 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
     const doc = errorDocumento(v.tipoDocumento, v.numeroDocumento)
     if (doc) e.numeroDocumento = doc
     if (v.fechaNacimiento && (v.fechaNacimiento > hoyLima() || v.fechaNacimiento < '1900-01-01')) e.fechaNacimiento = 'Invalid date'
-    if (v.maskparkClave && !v.maskparkUsuario.trim()) e.maskparkUsuario = 'Enter the username to save the password'
+    if (clave && !usuario.trim()) e.maskparkUsuario = 'Enter the username to save the password'
     return e
   }
 
@@ -87,10 +110,12 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
     setGuardando(true)
     setError('')
     try {
-      const { maskparkUsuario, maskparkClave, ...resto } = v
+      const resto = { ...v }
+      delete resto.maskparkUsuario
+      delete resto.maskparkClave
       await onSave({
         ...resto,
-        ...(plataforma === 'ok' ? { maskparkUsuario, maskparkClave } : {}),
+        ...(plataforma === 'ok' ? { maskparkUsuario: usuario, maskparkClave: clave } : {}),
         nombre: `${v.nombres.trim()} ${v.apellidos.trim()}`.trim(),
       })
     } catch (err) {
@@ -138,17 +163,17 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
           </div>
         </Seccion>
 
-        <Seccion titulo="Plataforma MaskPark" subtitulo="The student's access to the platform. Only the administrator can see it.">
+        <Seccion titulo="SPARK access" subtitulo="Filled in automatically from the name and document. Only the administrator can see it.">
           {plataforma === 'error' && <p className="mb-2 text-xs text-peach-700">Could not read the saved access: what you type here will not be saved until you reload.</p>}
           <div className={grid}>
-            <Field label="Username" name="maskparkUsuario" value={v.maskparkUsuario} onChange={cambiar} error={errores.maskparkUsuario} autoComplete="off" disabled={plataforma !== 'ok'} />
+            <Field label="Username" name="maskparkUsuario" value={usuario} onChange={escribir('usuario')} error={errores.maskparkUsuario} autoComplete="off" disabled={plataforma !== 'ok'} />
             <div>
               <Field
                 label="Password"
                 name="maskparkClave"
                 type={verClave ? 'text' : 'password'}
-                value={v.maskparkClave}
-                onChange={cambiar}
+                value={clave}
+                onChange={escribir('clave')}
                 autoComplete="new-password"
                 disabled={plataforma !== 'ok'}
                 placeholder={tieneClave ? 'Leave empty to keep the current one' : ''}
@@ -157,6 +182,18 @@ export default function EstudianteForm({ estudiante, onSave, onClose, servicio =
                 {verClave ? 'Hide password' : 'Show password'}
               </button>
             </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {guardado && (
+              <Button type="button" variant="secondary" className="px-3 py-1 text-xs" onClick={generar} disabled={plataforma !== 'ok'}>
+                Generate again
+              </Button>
+            )}
+            {usuario && clave && (
+              <Button type="button" variant="secondary" className="px-3 py-1 text-xs" onClick={() => navigator.clipboard.writeText(`SPARK\nUsuario: ${usuario}\nContraseña: ${clave}`).then(() => setCopiado(true))}>
+                {copiado ? 'Copied' : 'Copy SPARK access'}
+              </Button>
+            )}
           </div>
         </Seccion>
 

@@ -9,6 +9,24 @@ const minutosDe = (h) => {
 // Datos del aula que necesita el Course Advance: nivel, minutos por clase, tipo de alumno y capacidad.
 // Lo leen igual el docente y la administración. Si no se puede leer, devuelve null y las pantallas funcionan sin él.
 export async function parametrosCourseAdvance(salonId) {
+  // La función de la base sirve a todos (también al estudiante). Si aún no existe, se lee directo como antes.
+  const porFuncion = await supabase.rpc('course_advance_parametros', { p_salon: salonId })
+  if (!porFuncion.error) {
+    const d = porFuncion.data
+    if (!d) return null
+    return {
+      nivelCodigo: d.nivel_codigo ?? '',
+      minutos: d.minutos_plan ?? d.minutos_frecuencia ?? d.minutos_horario ?? 0,
+      tipoAlumno: d.tipo_alumno ?? 'nuevo',
+      capacidad: d.capacidad,
+      nombre: d.nombre ?? '',
+      paquete: d.paquete,
+      modalidadCodigo: d.modalidad_codigo ?? '',
+      formato: d.formato ?? '',
+      cicloDesde: d.ciclo_desde ?? null,
+      cicloHasta: d.ciclo_hasta ?? null,
+    }
+  }
   const [consulta, paquete] = await Promise.all([
     supabase
       .from('salones')
@@ -33,4 +51,19 @@ export async function parametrosCourseAdvance(salonId) {
     cicloDesde: r.ciclo_desde ?? null,
     cicloHasta: r.ciclo_hasta ?? null,
   }
+}
+
+export const CAMBIO_COURSE_ADVANCE = 'universa:course-advance'
+
+// Cambios de administración sobre el temario. Sin la función en la base, el temario se muestra sin cambios.
+export async function cambiosCourseAdvance(salonId) {
+  const { data, error } = await supabase.rpc('course_advance_cambios_salon', { p_salon: salonId })
+  return error ? [] : (data ?? [])
+}
+
+// `firma` = cambiar el temario base del nivel; sin firma, solo esa clase de este salón. `lineas` null = quitar el cambio.
+export async function guardarCambioCourseAdvance({ salonId, clase = null, firma = null, lineas }) {
+  const { error } = await supabase.rpc('guardar_course_advance', { p_salon: salonId, p_clase: firma ? null : clase, p_firma: firma, p_lineas: lineas })
+  if (error) throw new Error(error.code === 'PGRST202' ? 'The database is not ready yet: run 20270112100000_course_advance_cambios.sql in Supabase.' : error.message)
+  window.dispatchEvent(new Event(CAMBIO_COURSE_ADVANCE))
 }
