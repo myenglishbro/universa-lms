@@ -20,3 +20,37 @@ export function generarClave(largo = 12, cripto = globalThis.crypto) {
     if (!validarClaveNueva(clave)) return clave
   }
 }
+
+// Contraseña de estudiante que usa Universa (la misma para el portal y para SPARK):
+// número de documento + iniciales de nombres y apellidos (la primera en mayúscula, las demás en minúscula) + «_».
+// Ejemplo: 42495303 + «Hbem» + «_». Las partículas («de», «la»…) no cuentan. Devuelve '' si falta el documento o el nombre.
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
+
+export function claveDeEstudiante(e) {
+  const documento = String(e?.numero_documento ?? '').replace(/\s+/g, '')
+  const completo = [e?.nombres, e?.apellidos].filter(Boolean).join(' ') || e?.nombre || ''
+  const iniciales = completo
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((p) => p && !PARTICULAS.has(p))
+    .map((p) => p[0])
+    .join('')
+  if (!documento || !iniciales) return ''
+  return `${documento}${iniciales[0].toUpperCase()}${iniciales.slice(1)}_`
+}
+
+// Usuario de SPARK: nombre completo en mayúsculas, sin espacios ni tildes. Ejemplo: MERYLUZSANCHEZSUAREZ.
+export function usuarioSpark(e) {
+  const completo = [e?.nombres, e?.apellidos].filter(Boolean).join(' ') || e?.nombre || ''
+  return completo
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+}
+
+// Texto listo para enviar al estudiante.
+export const mensajeAcceso = ({ nombre, correo, clave, url }) =>
+  `Hola ${nombre}, estos son tus accesos.\n\n*Plataforma Universa*\n${url}\nUsuario: ${correo}\nContraseña: ${clave}\n\n*SPARK (National Geographic Learning)*\nUsuario: ${usuarioSpark({ nombre })}\nContraseña: ${clave} (la misma de la Plataforma)\n\nTu libro digital queda disponible cuando National Geographic Learning active tu código: te avisaremos por WhatsApp.`

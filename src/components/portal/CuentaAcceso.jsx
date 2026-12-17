@@ -4,16 +4,17 @@ import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Field from '../ui/Field'
 import useCarga from '../../hooks/useCarga'
-import { generarClave, validarClaveNueva } from '../../lib/clave'
+import { generarClave, mensajeAcceso, usuarioSpark, validarClaveNueva } from '../../lib/clave'
 import * as servicioReal from '../../services/accesos'
 
 // Administración: crea el acceso al portal de un estudiante o docente desde Universa (cuenta en Supabase Auth creada por la
 // Edge Function «gestionar-acceso») y es la única que puede cambiar su contraseña. La contraseña solo vive en el formulario: no se guarda ni se vuelve a mostrar.
-export default function CuentaAcceso({ rol, persona, correoSugerido = '', servicio = servicioReal }) {
+export default function CuentaAcceso({ rol, persona, nombre = '', correoSugerido = '', claveSugerida = '', servicio = servicioReal }) {
   const cargar = useCallback(() => servicio.cuentasDePersona(rol, persona), [servicio, rol, persona])
   const { datos, cargando, error, recargar } = useCarga(cargar, [])
   const [correo, setCorreo] = useState(correoSugerido ?? '')
-  const [clave, setClave] = useState('')
+  const [clave, setClave] = useState(claveSugerida)
+  const [entregar, setEntregar] = useState(null) // { correo, clave } recién creados, para copiarlos
   const [verClave, setVerClave] = useState(false)
   const [aviso, setAviso] = useState('')
   const [fallo, setFallo] = useState('')
@@ -51,7 +52,7 @@ export default function CuentaAcceso({ rol, persona, correoSugerido = '', servic
     if (problema) return setFallo(`Initial password: ${problema.charAt(0).toLowerCase()}${problema.slice(1)}`)
     ejecutar(async () => {
       const r = await servicio.crearAcceso({ correo: c, password: clave, rol, personaId: persona })
-      setClave('')
+      if (r?.estado !== 'existe' && claveSugerida) setEntregar({ correo: c, clave })
       setVerClave(false)
       if (r?.estado === 'existe') {
         setExistente(c)
@@ -84,6 +85,11 @@ export default function CuentaAcceso({ rol, persona, correoSugerido = '', servic
   return (
     <Card className="mt-6 p-6">
       <h2 className="text-base font-semibold text-slate-900">Portal access</h2>
+      {claveSugerida && (
+        <p className="mt-1 text-xs text-slate-500">
+          SPARK user: <span className="font-mono text-slate-900">{usuarioSpark({ nombre })}</span> · same password (document number + initials + _)
+        </p>
+      )}
       {error && <p className="mt-3 text-sm text-red-600">Could not check the access: {error}</p>}
       {cargando ? (
         <p className="mt-3 text-sm text-slate-400">Loading…</p>
@@ -113,6 +119,11 @@ export default function CuentaAcceso({ rol, persona, correoSugerido = '', servic
               <Button type="button" variant="secondary" onClick={() => { setClaveNueva(generarClave()); setVerClave(true) }}>
                 Generar
               </Button>
+              {claveSugerida && (
+                <Button type="button" variant="secondary" onClick={() => { setClaveNueva(claveSugerida); setVerClave(true) }}>
+                  Use document rule
+                </Button>
+              )}
               <Button type="submit" disabled={ocupado || !claveNueva}>
                 Save
               </Button>
@@ -127,7 +138,7 @@ export default function CuentaAcceso({ rol, persona, correoSugerido = '', servic
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Sign-in email" type="email" autoComplete="off" value={correo} onChange={(e) => setCorreo(e.target.value)} required />
             <div>
-              <Field label="Initial password" type={verClave ? 'text' : 'password'} autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} hint="At least 8 characters, with letters and numbers" required />
+              <Field label="Initial password" type={verClave ? 'text' : 'password'} autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} hint={claveSugerida ? 'Filled in with document number + initials + _' : 'At least 8 characters, with letters and numbers'} required />
               <div className="mt-1 flex gap-1">
                 <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={() => { setClave(generarClave()); setVerClave(true) }}>
                   Generar
@@ -142,6 +153,15 @@ export default function CuentaAcceso({ rol, persona, correoSugerido = '', servic
             {ocupado ? 'Creating…' : 'Create access'}
           </Button>
         </form>
+      )}
+      {entregar && (
+        <Button
+          className="mt-3"
+          variant="secondary"
+          onClick={() => navigator.clipboard.writeText(mensajeAcceso({ nombre, ...entregar, url: window.location.origin })).then(() => setAviso('Access message copied (portal and SPARK).'))}
+        >
+          Copy access message
+        </Button>
       )}
       {existente && !cuenta && (
         <Button className="mt-3" disabled={ocupado} onClick={vincularExistente}>

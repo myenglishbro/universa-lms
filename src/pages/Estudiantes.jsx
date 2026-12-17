@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import AccesosModal from '../components/estudiantes/AccesosModal'
 import EstudianteForm from '../components/estudiantes/EstudianteForm'
 import ImportarEstudiantesModal from '../components/estudiantes/ImportarEstudiantesModal'
 import CambiarSalonModal from '../components/estudiantes/CambiarSalonModal'
@@ -11,6 +12,7 @@ import Card from '../components/ui/Card'
 import { inputClass } from '../components/ui/Field'
 import Icon from '../components/ui/Icon'
 import PageHeader from '../components/ui/PageHeader'
+import { claveDeEstudiante } from '../lib/clave'
 import { calcularEdad, etiquetaGenero, etiquetaTipoDocumento } from '../lib/estudiantes'
 import { SIN_MATRICULA, coincideTexto, matriculasDeAlumno } from '../lib/matriculas'
 import { estadoPaquete, minutosTexto } from '../lib/paquetes'
@@ -26,6 +28,7 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
   const [form, setForm] = useState(null) // { estudiante } (null = nuevo)
   const [modal, setModal] = useState(null)
   const [importando, setImportando] = useState(false)
+  const [accesos, setAccesos] = useState(false)
 
   const salonDe = (id) => salones.find((s) => s.id === id)
   const activasDe = (id) => matriculasDeAlumno(matriculas, id).filter((m) => m.estado === 'activa')
@@ -138,7 +141,7 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
 
           <AsistenciaAlumno alumnoId={detalle.id} />
 
-          {puedeEditar && <CuentaAcceso rol="estudiante" persona={detalle.id} correoSugerido={detalle.correo ?? ''} />}
+          {puedeEditar && <CuentaAcceso key={detalle.id} rol="estudiante" persona={detalle.id} nombre={detalle.nombre} correoSugerido={detalle.correo ?? ''} claveSugerida={claveDeEstudiante(detalle)} />}
 
           <Card className="mt-6 p-6">
             <h2 className="mb-3 text-base font-semibold text-slate-900">Group classrooms</h2>
@@ -219,6 +222,9 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
             action={
               puedeEditar && (
                 <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => setAccesos(true)} disabled={cargando || Boolean(error)}>
+                    Create access
+                  </Button>
                   <Button variant="secondary" onClick={() => setImportando(true)} disabled={cargando || Boolean(error)}>
                     <Icon name="up" className="h-4 w-4" /> Import JSON
                   </Button>
@@ -286,6 +292,7 @@ export default function Estudiantes({ data, salones, paquetes, puedeEditar, estu
         </>
       )}
 
+      {accesos && <AccesosModal estudiantes={estudiantes} matriculas={matriculas} salones={salones} onClose={() => setAccesos(false)} />}
       {importando && <ImportarEstudiantesModal estudiantes={estudiantes} salones={salones} servicio={servicio} onTerminar={onCambio} onClose={() => setImportando(false)} />}
       {form && <EstudianteForm key={form.estudiante?.id ?? 'nuevo'} estudiante={form.estudiante} onSave={guardar} onClose={() => setForm(null)} />}
       {modal?.tipo === 'retirar' && (
