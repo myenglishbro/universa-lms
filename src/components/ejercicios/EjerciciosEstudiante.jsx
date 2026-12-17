@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import Badge from '../ui/Badge'
-import Card from '../ui/Card'
 import Icon from '../ui/Icon'
 import EjercicioJugador from './EjercicioJugador'
 import ExamenWriting from './ExamenWriting'
@@ -84,42 +83,78 @@ export default function EjerciciosEstudiante({ salonId, servicio = servicioReal 
       </div>
     )
 
-  const porHacer = lista.filter((a) => !a.entrega).length
+  const porHacer = lista.filter((a) => !a.entrega)
+  const entregados = lista.filter((a) => a.entrega)
+  // Primero lo que hay que hacer; las notas del Formative van al final.
   return (
-    <>
-      <MiFormative salonId={salonId} servicio={servicio} />
-      <p className="mb-4 text-sm text-slate-600">
-        {porHacer > 0 ? (
-          <>
-            You have <strong>{porHacer}</strong> {porHacer === 1 ? 'exercise to do' : 'exercises to do'}.
-          </>
+    <div className="space-y-8">
+      <Grupo icono="pen" titulo="To do" cuenta={porHacer.length}>
+        {porHacer.length === 0 ? (
+          <p className="flex items-center gap-2 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50 px-4 py-4 text-sm font-medium text-emerald-800">
+            <Icon name="check" className="h-5 w-5" /> You are up to date with your exercises!
+          </p>
         ) : (
-          'You are up to date with your exercises!'
+          <div className="grid gap-3 lg:grid-cols-2">
+            {porHacer.map((a) => (
+              <Tarjeta key={a.id} a={a} onAbrir={setAbierto} />
+            ))}
+          </div>
         )}
-      </p>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {lista.map((a) => {
-          const t = tipoDe(a.tipo)
-          return (
-            <button key={a.id} type="button" onClick={() => setAbierto(a.id)} className="text-left">
-              <Card className="flex items-center gap-4 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${TONOS[t.tono]}`}>
-                  <Icon name={t.icono} className="h-6 w-6" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-base font-semibold text-slate-900">{a.titulo}</span>
-                  <span className="block text-xs text-slate-500">
-                    {t.label}
-                    {a.fecha_limite && ` · until ${formatFecha(a.fecha_limite)}`}
-                  </span>
-                  <span className={`block text-xs font-medium ${a.formative ? 'text-brand-700' : 'text-slate-400'}`}>{etiquetaFormative(a.formative)}</span>
-                </span>
-                <Estado a={a} />
-              </Card>
-            </button>
-          )
-        })}
-      </div>
-    </>
+      </Grupo>
+      {entregados.length > 0 && (
+        <Grupo icono="check" titulo="Completed" cuenta={entregados.length}>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {entregados.map((a) => (
+              <Tarjeta key={a.id} a={a} onAbrir={setAbierto} />
+            ))}
+          </div>
+        </Grupo>
+      )}
+      <MiFormative salonId={salonId} servicio={servicio} />
+    </div>
+  )
+}
+
+function Grupo({ icono, titulo, cuenta, children }) {
+  return (
+    <section>
+      <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
+          <Icon name={icono} className="h-4 w-4" />
+        </span>
+        {titulo}
+        <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700">{cuenta}</span>
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+function Tarjeta({ a, onAbrir }) {
+  const t = tipoDe(a.tipo)
+  const pendiente = !a.entrega
+  return (
+    <button type="button" onClick={() => onAbrir(a.id)} className={`group flex items-center gap-4 rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${pendiente ? 'border-brand-300 bg-white' : 'border-slate-200 bg-white/70'}`}>
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${TONOS[t.tono]}`}>
+        <Icon name={t.icono} className="h-6 w-6" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-semibold text-slate-900">{a.titulo}</span>
+        <span className="block text-xs text-slate-500">
+          {t.label}
+          {a.fecha_limite && ` · until ${formatFecha(a.fecha_limite)}`}
+        </span>
+        <span className={`block truncate text-xs font-medium ${a.formative ? 'text-brand-700' : 'text-slate-400'}`}>{etiquetaFormative(a.formative)}</span>
+      </span>
+      {pendiente ? (
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-xs font-semibold text-white group-hover:bg-brand-900">
+          <Icon name="play" className="h-3.5 w-3.5" /> Start
+        </span>
+      ) : (
+        <span className="shrink-0">
+          <Estado a={a} />
+        </span>
+      )}
+    </button>
   )
 }
