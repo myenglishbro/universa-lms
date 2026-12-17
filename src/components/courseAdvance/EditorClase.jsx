@@ -6,10 +6,9 @@ import Icon from '../ui/Icon'
 import Modal from '../ui/Modal'
 import { guardarCambioCourseAdvance } from '../../services/courseAdvance'
 
-// Editar las actividades de una clase: solo en este salón, o en el temario base del nivel (todos sus salones).
+// Editar las actividades de una clase, solo para este salón.
 export default function EditorClase({ salonId, numero, clase, onClose }) {
   const [lineas, setLineas] = useState(() => clase.lines.map((l, i) => ({ id: i, t: l.t, m: l.m ?? '', fuerte: l.fw >= 700 })))
-  const [alcance, setAlcance] = useState(clase.editado === 'base' ? 'base' : 'salon')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const cambiar = (id, campo, valor) => setLineas((x) => x.map((l) => (l.id === id ? { ...l, [campo]: valor } : l)))
@@ -20,7 +19,7 @@ export default function EditorClase({ salonId, numero, clase, onClose }) {
     setGuardando(true)
     setError('')
     try {
-      await guardarCambioCourseAdvance({ salonId, clase: numero, firma: alcance === 'base' ? clase.firma : null, lineas: valor })
+      await guardarCambioCourseAdvance({ salonId, clase: numero, lineas: valor })
       onClose()
     } catch (e) {
       setError(e.message)
@@ -32,27 +31,13 @@ export default function EditorClase({ salonId, numero, clase, onClose }) {
     if (!limpias.length) return setError('Add at least one activity')
     enviar(limpias)
   }
-  const puedeRestaurar = alcance === 'base' ? clase.hayBase : clase.editado === 'salon'
+  const puedeRestaurar = clase.editado === 'salon'
 
   return createPortal(
     // En el body para quedar encima del Course Advance; sus clics no deben llegar a la ventana de abajo.
     <div onClick={(e) => e.stopPropagation()}>
       <Modal wide title={`Edit class ${numero}`} subtitulo={clase.titulo} onClose={onClose}>
-        <fieldset className="mb-4 grid gap-2 sm:grid-cols-2">
-          <legend className="mb-1 text-sm font-medium text-slate-900">Apply the change to</legend>
-          {[
-            ['salon', 'Only this classroom', 'Its teacher and students see it.'],
-            ['base', 'Base syllabus of the level', 'Every classroom of this level with this same class.'],
-          ].map(([valor, titulo, detalle]) => (
-            <label key={valor} className={`cursor-pointer rounded-xl border p-3 ${alcance === valor ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}>
-              <input type="radio" name="alcance" className="sr-only" checked={alcance === valor} onChange={() => setAlcance(valor)} />
-              <span className="block text-sm font-semibold text-slate-900">{titulo}</span>
-              <span className="block text-xs text-slate-500">{detalle}</span>
-            </label>
-          ))}
-        </fieldset>
-        {alcance === 'base' && clase.editado === 'salon' && <p className="mb-3 text-xs text-peach-700">This classroom has its own change for this class, which stays on top of the base syllabus.</p>}
-
+        <p className="mb-3 text-xs text-slate-500">The change applies only to this classroom: its teacher and students see it.</p>
         <ul className="space-y-2">
           {lineas.map((l, i) => (
             <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2">

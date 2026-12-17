@@ -53,7 +53,7 @@ begin
           from public.choques_horario_salon(
                  (select coalesce(jsonb_agg(jsonb_build_object('dia', h.dia, 'hora_inicio', h.hora_inicio, 'hora_fin', h.hora_fin)), '[]'::jsonb)
                     from public.salon_horarios h where h.salon_id = p_salon),
-                 v_s.fecha_inicio, v_fin, v_s.docente_id, p_salon) c;
+                 greatest(public.hoy_lima(), coalesce(v_s.fecha_fin_estimada + 1, v_s.fecha_inicio)), v_fin, v_s.docente_id, p_salon) c; -- solo las fechas nuevas
         if v_choques is not null then raise exception 'Las fechas nuevas chocan con otro horario del docente: %', v_choques; end if;
       end if;
 

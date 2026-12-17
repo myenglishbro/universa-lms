@@ -16,7 +16,6 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
   const [lista, setLista] = useState(() => contenidoDeClases(ca.clases).map((c, i) => ({ ...c, id: i, note: c.note ?? ca.clases[i].note ?? '' })))
   const [editando, setEditando] = useState(null) // id de la clase abierta para editar
   const [revision, setRevision] = useState(null) // lista con la que se calculó la confirmación
-  const [base, setBase] = useState(ca.ordenado === 'base')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const diferencia = lista.length - total
@@ -46,7 +45,6 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
       const r = importarClases(lista, texto)
       setLista(r.lista)
       setEditando(null)
-      if (r.completo) setBase(false)
       setImportando(false)
       setTexto('')
       setAviso(`${r.cambiadas} classes loaded from the file. Check them and press Save.`)
@@ -96,7 +94,7 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
     setError('')
     setAviso('')
     try {
-      await guardarOrdenCourseAdvance({ salonId, firma: ca.firmaCurso, base, clases })
+      await guardarOrdenCourseAdvance({ salonId, firma: ca.firmaCurso, base: false, clases })
       if (ajustar) await ajustarCalendario(salonId, clases.length, true)
       setCalendario(null)
       if (cerrar) return onClose()
@@ -110,11 +108,13 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
   const guardar = async (cerrar) => {
     const limpia = lista.map((c) => ({ ...c, lines: c.lines.filter((l) => l.t.trim()) }))
     const vacia = limpia.findIndex((c) => !c.lines.length)
-    if (vacia >= 0) return setError(`Class ${vacia + 1} has no activities. Write one or remove the class.`)
+    if (vacia >= 0) {
+      setEditando(limpia[vacia].id) // se abre la clase que falta escribir
+      return setError(`Not saved: class ${vacia + 1} has no activities. Write one or remove the class.`)
+    }
     // Con otra cantidad de clases (o un temario importado) se guarda como temario completo, con sus avisos.
     const completo = lista.length !== ca.totalGenerado || lista.some((c) => c.completo)
     setLista(limpia)
-    if (base && limpia.length !== ca.totalGenerado) return setError(`The base syllabus must keep ${ca.totalGenerado} classes: other classrooms have that many dates. Uncheck it to change only this one.`)
     const clases = limpia.map((c) => ({ titulo: c.titulo, kind: c.kind, lines: c.lines, seccion: c.seccion, ...(completo ? { completo: true, note: c.note ?? '', week: c.week, month: c.month } : {}) }))
     // El calendario manda para las horas y el pago: si no coincide, se muestra cómo quedaría y se pide confirmación.
     setGuardando(true)
@@ -125,7 +125,7 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
       setRevision(limpia)
       setCalendario({ datos, clases, cerrar })
     } catch (e) {
-      setError(e.message)
+      setError(`Not saved: ${e.message}`)
     }
     setGuardando(false)
   }
@@ -167,9 +167,6 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
             </div>
           )}
         </div>
-        {aviso && <p className="mb-2 text-sm font-medium text-emerald-700">{aviso}</p>}
-        {error && <p className="mb-2 text-sm font-medium text-red-600">{error}</p>}
-
         <div className="max-h-[50dvh] space-y-3 overflow-auto pr-1">
           {bloques.map((b) => (
             <section key={b.items[0].c.id}>
@@ -235,17 +232,22 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
           {lista.length} classes.{' '}
           {diferencia ? `${Math.abs(diferencia)} ${diferencia > 0 ? 'more' : 'fewer'} than before: when you save, you can update the calendar.` : 'Same number as before.'}
         </p>
-        <label className="mt-2 flex items-start gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-600" />
-          <span>
-            Use for the base syllabus
-            <span className="block text-xs text-slate-500">All classrooms with this same level, duration and cycle. Unchecked: only this classroom.</span>
-          </span>
-        </label>
-        <p className="mt-2 text-xs text-slate-500">Saving or restoring replaces the single-class edits of this classroom (what you see here already includes them).</p>
+        <p className="mt-2 text-xs text-slate-500">
+          <strong>Changes apply only to this classroom.</strong> Saving or restoring replaces the single-class edits of this classroom (what you see here already includes them).
+        </p>
         {calendario && revision === lista && <Confirmacion {...calendario} guardando={guardando} onVolver={() => setCalendario(null)} onConfirmar={() => enviar(calendario.clases, calendario.cerrar, !calendario.datos.paquete)} />}
+        {aviso && (
+          <p role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+            <Icon name="check" className="h-4 w-4 shrink-0" /> {aviso}
+          </p>
+        )}
+        {error && (
+          <p role="alert" ref={(el) => el?.scrollIntoView({ block: 'nearest' })} className="mt-3 flex items-start gap-2 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+            <Icon name="alert" className="h-4 w-4 shrink-0" /> {error}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap justify-between gap-2">
-          {ca.ordenado ? (
+          {ca.ordenado === 'salon' ? (
             <Button type="button" variant="ghost" disabled={guardando} onClick={() => enviar(null)}>
               Restore original order
             </Button>
