@@ -80,3 +80,10 @@ export async function sesionesCourseAdvance(salonId) {
   const { data, error } = await supabase.rpc('course_advance_sesiones', { p_salon: salonId })
   return error ? [] : (data ?? [])
 }
+
+// Calendario del salón frente a las clases del temario. Sin `aplicar` solo simula y devuelve cómo quedaría.
+export async function ajustarCalendario(salonId, total, aplicar = false) {
+  const { data, error } = await supabase.rpc('ajustar_total_clases', { p_salon: salonId, p_total: total, p_aplicar: aplicar })
+  if (error) throw new Error(error.code === 'PGRST202' ? 'The database is not ready yet: run 20270115100000_ajustar_total_clases.sql in Supabase.' : error.message)
+  return data
+}

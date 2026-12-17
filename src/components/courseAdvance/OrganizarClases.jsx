@@ -6,7 +6,8 @@ import Icon from '../ui/Icon'
 import Modal from '../ui/Modal'
 import { contenidoDeClases } from '../../lib/courseAdvanceCambios'
 import { PEDIDO_JSON, importarClases } from '../../lib/courseAdvanceImportar'
-import { guardarOrdenCourseAdvance } from '../../services/courseAdvance'
+import { formatFecha } from '../../lib/salones'
+import { ajustarCalendario, guardarOrdenCourseAdvance } from '../../services/courseAdvance'
 
 // Repartir las sesiones: agregar, copiar, quitar, mover y editar cada clase ahí mismo.
 // El calendario tiene sus propias fechas: si el total cambia se avisa, porque el contenido se asigna por orden de clase.
@@ -14,6 +15,7 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
   const total = ca.clases.length
   const [lista, setLista] = useState(() => contenidoDeClases(ca.clases).map((c, i) => ({ ...c, id: i, note: c.note ?? ca.clases[i].note ?? '' })))
   const [editando, setEditando] = useState(null) // id de la clase abierta para editar
+  const [revision, setRevision] = useState(null) // lista con la que se calculó la confirmación
   const [base, setBase] = useState(ca.ordenado === 'base')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -87,31 +89,45 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
       return y
     })
 
-  const enviar = async (clases, cerrar = true) => {
+  const [calendario, setCalendario] = useState(null) // { datos, clases, cerrar }: falta confirmar el cambio de fechas
+
+  const enviar = async (clases, cerrar = true, ajustar = false) => {
     setGuardando(true)
     setError('')
     setAviso('')
     try {
       await guardarOrdenCourseAdvance({ salonId, firma: ca.firmaCurso, base, clases })
+      if (ajustar) await ajustarCalendario(salonId, clases.length, true)
+      setCalendario(null)
       if (cerrar) return onClose()
       setEditando(null)
-      setAviso('Saved.')
+      setAviso(ajustar ? 'Saved. The calendar was updated: reload the classroom to see the new dates.' : 'Saved.')
     } catch (e) {
       setError(e.message)
     }
     setGuardando(false)
   }
-  const guardar = (cerrar) => {
+  const guardar = async (cerrar) => {
     const limpia = lista.map((c) => ({ ...c, lines: c.lines.filter((l) => l.t.trim()) }))
     const vacia = limpia.findIndex((c) => !c.lines.length)
     if (vacia >= 0) return setError(`Class ${vacia + 1} has no activities. Write one or remove the class.`)
     // Con otra cantidad de clases (o un temario importado) se guarda como temario completo, con sus avisos.
     const completo = lista.length !== ca.totalGenerado || lista.some((c) => c.completo)
     setLista(limpia)
-    enviar(
-      limpia.map((c) => ({ titulo: c.titulo, kind: c.kind, lines: c.lines, seccion: c.seccion, ...(completo ? { completo: true, note: c.note ?? '', week: c.week, month: c.month } : {}) })),
-      cerrar,
-    )
+    if (base && limpia.length !== ca.totalGenerado) return setError(`The base syllabus must keep ${ca.totalGenerado} classes: other classrooms have that many dates. Uncheck it to change only this one.`)
+    const clases = limpia.map((c) => ({ titulo: c.titulo, kind: c.kind, lines: c.lines, seccion: c.seccion, ...(completo ? { completo: true, note: c.note ?? '', week: c.week, month: c.month } : {}) }))
+    // El calendario manda para las horas y el pago: si no coincide, se muestra cómo quedaría y se pide confirmación.
+    setGuardando(true)
+    setError('')
+    try {
+      const datos = await ajustarCalendario(salonId, clases.length)
+      if (datos.actual === clases.length || (datos.actual === 0 && !datos.paquete)) return await enviar(clases, cerrar, datos.actual === 0)
+      setRevision(limpia)
+      setCalendario({ datos, clases, cerrar })
+    } catch (e) {
+      setError(e.message)
+    }
+    setGuardando(false)
   }
 
   return createPortal(
@@ -217,7 +233,7 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
         <p className={`mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${diferencia ? 'bg-peach-50 text-peach-700' : 'bg-emerald-50 text-emerald-700'}`}>
           <Icon name={diferencia ? 'alert' : 'check'} className="h-4 w-4" />
           {lista.length} classes.{' '}
-          {diferencia ? `${Math.abs(diferencia)} ${diferencia > 0 ? 'more' : 'fewer'} than before: check that the calendar has the same number, or the last ones will not match.` : 'Same number as before.'}
+          {diferencia ? `${Math.abs(diferencia)} ${diferencia > 0 ? 'more' : 'fewer'} than before: when you save, you can update the calendar.` : 'Same number as before.'}
         </p>
         <label className="mt-2 flex items-start gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-600" />
@@ -227,6 +243,7 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
           </span>
         </label>
         <p className="mt-2 text-xs text-slate-500">Saving or restoring replaces the single-class edits of this classroom (what you see here already includes them).</p>
+        {calendario && revision === lista && <Confirmacion {...calendario} guardando={guardando} onVolver={() => setCalendario(null)} onConfirmar={() => enviar(calendario.clases, calendario.cerrar, !calendario.datos.paquete)} />}
         <div className="mt-3 flex flex-wrap justify-between gap-2">
           {ca.ordenado ? (
             <Button type="button" variant="ghost" disabled={guardando} onClick={() => enviar(null)}>
@@ -247,6 +264,38 @@ export default function OrganizarClases({ ca, salonId, onClose }) {
       </Modal>
     </div>,
     document.body,
+  )
+}
+
+// Aviso antes de mover el calendario: cuántas fechas se agregan o quitan y cómo cambia el fin del salón.
+function Confirmacion({ datos, clases, guardando, onVolver, onConfirmar }) {
+  const d = clases.length - datos.actual
+  return (
+    <div role="alert" className="mt-3 rounded-2xl border-2 border-peach-500 bg-peach-50 p-4">
+      <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
+        <Icon name="calendar" className="h-5 w-5 text-peach-700" /> The syllabus has {clases.length} classes and the calendar {datos.actual}
+      </p>
+      <p className="mt-1 text-sm text-slate-700">
+        {datos.paquete
+          ? 'This classroom belongs to an hour package: dates are not added or removed automatically, because each class uses hours the student bought.'
+          : d > 0
+            ? `${d} dates will be added at the end. Each one is one more class to pay the teacher.`
+            : `The last ${-d} scheduled dates will be removed.`}
+      </p>
+      {!datos.paquete && datos.fin_nuevo && (
+        <p className="mt-1 text-sm text-slate-700">
+          Classroom end date: {datos.fin_actual ? formatFecha(datos.fin_actual) : '—'} → <strong>{formatFecha(datos.fin_nuevo)}</strong>
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" autoFocus disabled={guardando} onClick={onConfirmar}>
+          {guardando ? 'Saving…' : datos.paquete ? 'Save the syllabus only' : d > 0 ? `Add ${d} dates and save` : `Remove ${-d} dates and save`}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onVolver}>
+          Go back
+        </Button>
+      </div>
+    </div>
   )
 }
 
