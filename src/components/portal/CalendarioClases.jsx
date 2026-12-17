@@ -5,30 +5,38 @@ import { diaMes, nombreDia } from '../../lib/agenda'
 import { cuando, hoyISO } from '../../lib/calendario'
 
 const pad = (n) => String(n).padStart(2, '0')
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
-const SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+const MESES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const SEMANA = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 
 export function FilaClase({ c, hoy = hoyISO(), contenido = null }) {
   const grupal = c.origen === 'grupal'
+  const esHoy = c.fecha === hoy
+  const pasada = c.fecha < hoy
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-white p-3">
-      <div className={`w-14 shrink-0 rounded-lg py-1.5 text-center ${c.fecha === hoy ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-800'}`}>
-        <p className="text-[10px] font-medium uppercase opacity-80">{nombreDia(c.fecha).slice(0, 3)}</p>
-        <p className="text-sm font-semibold">{diaMes(c.fecha)}</p>
+    <li className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${esHoy ? 'border-brand-500 ring-2 ring-brand-100' : 'border-brand-100'}`}>
+      <div className={`flex items-center gap-3 p-3 ${contenido ? 'border-b border-slate-100' : ''}`}>
+        <div className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${esHoy ? 'bg-brand-600 text-white' : pasada ? 'bg-slate-100 text-slate-500' : 'bg-brand-50 text-brand-800'}`}>
+          <span className="text-[10px] font-semibold uppercase opacity-80">{nombreDia(c.fecha).slice(0, 3)}</span>
+          <span className="mt-1 text-xs font-bold">{diaMes(c.fecha)}</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900">{c.titulo}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1">
+              <Icon name="clock" className="h-3.5 w-3.5" /> {c.hora_inicio.slice(0, 5)}–{c.hora_fin.slice(0, 5)}
+            </span>
+            {c.docente && (
+              <span className="inline-flex items-center gap-1">
+                <Icon name="teacher" className="h-3.5 w-3.5" /> {c.docente}
+              </span>
+            )}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${esHoy ? 'bg-brand-600 text-white' : pasada ? 'bg-slate-100 text-slate-500' : grupal ? 'bg-brand-100 text-brand-700' : 'bg-peach-100 text-peach-700'}`}>
+          {esHoy ? 'Today' : pasada ? 'Past' : grupal ? 'Group' : 'Private'}
+        </span>
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-slate-900">{c.titulo}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1">
-            <Icon name="clock" className="h-3.5 w-3.5" /> {c.hora_inicio.slice(0, 5)}–{c.hora_fin.slice(0, 5)}
-          </span>
-          {c.docente && <span>· {c.docente}</span>}
-        </p>
-      </div>
-      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${grupal ? 'bg-brand-100 text-brand-700' : 'bg-peach-100 text-peach-700'}`}>
-        {c.fecha === hoy ? 'Today' : grupal ? 'Group' : 'Private'}
-      </span>
-      {contenido && <ContenidoClase item={contenido} className="basis-full" />}
+      {contenido && <ContenidoClase item={contenido} plano className="px-4 py-3" />}
     </li>
   )
 }

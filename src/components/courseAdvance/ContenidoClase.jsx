@@ -9,12 +9,13 @@ const TIPOS = {
   final: { caja: 'border-peach-100 bg-peach-50', chip: 'bg-peach-700 text-white', punto: 'bg-peach-700' },
 }
 
-export default function ContenidoClase({ item, className = '' }) {
+// `plano`: sin caja propia, para ir dentro de una tarjeta.
+export default function ContenidoClase({ item, className = '', plano = false }) {
   if (!item) return null
   const { clase } = item
   const tipo = TIPOS[clase.kind] ?? TIPOS.unit
   return (
-    <div className={`max-w-2xl rounded-xl border px-3 py-2.5 ${tipo.caja} ${className}`}>
+    <div className={`${plano ? '' : `max-w-2xl rounded-xl border px-3 py-2.5 ${tipo.caja}`} ${className}`}>
       {(clase.titulo || clase.section?.sub || clase.editado) && (
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
           {clase.titulo && <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${tipo.chip}`}>{clase.titulo}</span>}
