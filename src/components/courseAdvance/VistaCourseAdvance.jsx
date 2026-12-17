@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import Icon from '../ui/Icon'
 import EditorClase from './EditorClase'
+import OrganizarClases from './OrganizarClases'
 
 // Temario del Course Advance en pantalla: resumen, salto por mes, filtro de evaluaciones y una tarjeta por clase.
 const TIPOS = {
@@ -69,6 +70,7 @@ function Clase({ f, onEditar }) {
 
 export default function VistaCourseAdvance({ ca, salonId, puedeEditar = false }) {
   const [editando, setEditando] = useState(null) // número de clase
+  const [organizando, setOrganizando] = useState(false)
   const [soloEvaluaciones, setSoloEvaluaciones] = useState(false)
   const meses = useMemo(() => agrupar(ca.filas, soloEvaluaciones), [ca, soloEvaluaciones])
   const anclas = useRef([])
@@ -97,6 +99,11 @@ export default function VistaCourseAdvance({ ca, salonId, puedeEditar = false })
             </button>
           ))}
         </nav>
+        {puedeEditar && (
+          <button type="button" onClick={() => setOrganizando(true)} className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-900">
+            <Icon name="switch" className="h-3.5 w-3.5" /> Organize classes
+          </button>
+        )}
         <div className="flex rounded-full bg-slate-100 p-0.5 text-xs font-medium">
           {[
             [false, 'All classes'],
@@ -138,6 +145,7 @@ export default function VistaCourseAdvance({ ca, salonId, puedeEditar = false })
           ))}
         </section>
       ))}
+      {organizando && <OrganizarClases ca={ca} salonId={salonId} onClose={() => setOrganizando(false)} />}
       {editando && <EditorClase salonId={salonId} numero={editando} clase={ca.clases[editando - 1]} onClose={() => setEditando(null)} />}
     </div>
   )

@@ -61,6 +61,13 @@ export async function cambiosCourseAdvance(salonId) {
   return error ? [] : (data ?? [])
 }
 
+// Distribución de las clases: `clases` null = volver al orden original. `base` = para todos los salones con el mismo temario.
+export async function guardarOrdenCourseAdvance({ salonId, firma, base, clases }) {
+  const { error } = await supabase.rpc('guardar_course_advance_orden', { p_salon: salonId, p_firma: firma, p_base: base, p_clases: clases })
+  if (error) throw new Error(error.code === 'PGRST202' ? 'The database is not ready yet: run 20270114100000_course_advance_orden.sql in Supabase.' : error.message)
+  window.dispatchEvent(new Event(CAMBIO_COURSE_ADVANCE))
+}
+
 // `firma` = cambiar el temario base del nivel; sin firma, solo esa clase de este salón. `lineas` null = quitar el cambio.
 export async function guardarCambioCourseAdvance({ salonId, clase = null, firma = null, lineas }) {
   const { error } = await supabase.rpc('guardar_course_advance', { p_salon: salonId, p_clase: firma ? null : clase, p_firma: firma, p_lineas: lineas })
