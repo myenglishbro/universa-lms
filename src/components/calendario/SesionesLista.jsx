@@ -21,7 +21,8 @@ function Fila({ s, numero, avisos, evaluaciones, repuesta, acciones, puedeRecupe
         {s.tipo === 'extra' && <Badge color="peach">Extra · {s.etiqueta}</Badge>}
         {s.manual && s.tipo === 'regular' && <Badge>Date pinned</Badge>}
         {s.estado === 'realizada' && <Badge color="brand">Held</Badge>}
-        {cancelada && <Badge>Cancelled</Badge>}
+        {cancelada && <Badge>{s.exonerada ? 'Cancelled · waived' : 'Cancelled'}</Badge>}
+        {cancelada && s.exonerada && <span className="text-xs text-slate-500">no make-up, not paid</span>}
         {cancelada && repuesta && <span className="text-xs text-slate-500">made up on {formatFecha(repuesta.fecha)}</span>}
         {evaluaciones.map((e) => (
           <Badge key={e.id} color="peach">
@@ -60,7 +61,7 @@ function Fila({ s, numero, avisos, evaluaciones, repuesta, acciones, puedeRecupe
               Delete
             </Button>
           )}
-          {cancelada && !repuesta && puedeRecuperar && s.tipo !== 'extra' && (
+          {cancelada && !s.exonerada && !repuesta && puedeRecuperar && s.tipo !== 'extra' && (
             <Button variant="ghost" className="px-2 py-1" onClick={() => acciones.recuperar(s)}>
               Schedule make-up
             </Button>

@@ -45,7 +45,7 @@ export default function useCalendario(salonId, alCambiar) {
     recargar: cargar,
     generar: () => ejecutar(() => api.generarCalendario(salonId)),
     realizada: (id) => ejecutar(() => api.registrarRealizada(id)),
-    cancelar: (id, nota, recuperacion) => ejecutar(() => api.cancelarSesion(id, nota, recuperacion)),
+    cancelar: (id, nota, recuperacion, exonerar) => ejecutar(() => api.cancelarSesion(id, nota, recuperacion, exonerar)),
     recuperar: (id, fecha, ini, fin) => ejecutar(() => api.crearRecuperacion(id, fecha, ini, fin)),
     reprogramar: (id, fecha, ini, fin, nota) => ejecutar(() => api.reprogramarSesion(id, fecha, ini, fin, nota)),
     corregir: (id, estado, motivo) => ejecutar(() => api.corregirSesion(id, estado, motivo)),

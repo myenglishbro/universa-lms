@@ -9,7 +9,7 @@ export async function listarSesiones(salonId) {
   const filas = datos(
     await supabase
       .from('salon_sesiones')
-      .select('id, fecha, hora_inicio, hora_fin, estado, tipo, etiqueta, recupera_a, manual, nota')
+      .select('id, fecha, hora_inicio, hora_fin, estado, tipo, etiqueta, recupera_a, manual, nota, exonerada')
       .eq('salon_id', salonId)
       .order('fecha')
       .order('hora_inicio'),
@@ -23,6 +23,7 @@ export async function listarSesiones(salonId) {
     tipo: r.tipo,
     etiqueta: r.etiqueta ?? '',
     recuperaA: r.recupera_a,
+    exonerada: r.exonerada,
     manual: r.manual,
     nota: r.nota ?? '',
   }))
@@ -81,12 +82,13 @@ export const agregarClaseExtra = async (salonId, { fecha, horaInicio, horaFin, e
 export const eliminarClaseExtra = async (id) => datos(await supabase.rpc('eliminar_clase_extra', { p_sesion: id }))
 
 // recuperacion: { fecha, hora_inicio, hora_fin } para crearla al cancelar, o null para dejarla pendiente.
-export const cancelarSesion = async (id, nota, recuperacion) =>
+export const cancelarSesion = async (id, nota, recuperacion, exonerar = false) =>
   datos(
     await supabase.rpc('cancelar_sesion', {
       p_sesion_id: id,
       p_nota: nota || null,
       p_recuperacion: recuperacion,
+      p_exonerar: exonerar,
     }),
   )
 

@@ -42,10 +42,14 @@ export default function CancelarSesionModal({ sesion, proponer, onConfirm, onClo
 
   const confirmar = async (e) => {
     e.preventDefault()
+    if (opcion === 'exonerar' && !nota.trim()) {
+      setError('Write the reason: a waived class needs one.')
+      return
+    }
     setGuardando(true)
     setError('')
     try {
-      await onConfirm(nota, recuperacion)
+      await onConfirm(nota, recuperacion, opcion === 'exonerar')
       onClose()
     } catch (err) {
       setError(err.message)
@@ -73,7 +77,7 @@ export default function CancelarSesionModal({ sesion, proponer, onConfirm, onClo
         <p className="text-sm text-slate-600">
           A cancelled session does not count as held and the required total of sessions does not change.
         </p>
-        <Field label="Reason (optional)" as="textarea" rows="2" value={nota} onChange={(e) => setNota(e.target.value)} />
+        <Field label={opcion === 'exonerar' ? 'Reason (required)' : 'Reason (optional)'} as="textarea" rows="2" value={nota} onChange={(e) => setNota(e.target.value)} />
 
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium text-slate-700">Make-up class</legend>
@@ -101,6 +105,8 @@ export default function CancelarSesionModal({ sesion, proponer, onConfirm, onClo
             </div>
           )}
           {radio('pendiente', 'Leave the make-up pending (it will stay as an unscheduled session)')}
+          {sesion.tipo !== 'extra' &&
+            radio('exonerar', 'No make-up: the student declines it. The class is waived, the teacher is not paid and the course advance continues with the next class')}
         </fieldset>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -109,7 +115,7 @@ export default function CancelarSesionModal({ sesion, proponer, onConfirm, onClo
             Back
           </Button>
           <Button type="submit" disabled={guardando || propuesta === undefined}>
-            {guardando ? 'Saving…' : recuperacion ? 'Cancel and schedule make-up' : 'Cancel session'}
+            {guardando ? 'Saving…' : recuperacion ? 'Cancel and schedule make-up' : opcion === 'exonerar' ? 'Cancel and waive class' : 'Cancel session'}
           </Button>
         </div>
       </form>

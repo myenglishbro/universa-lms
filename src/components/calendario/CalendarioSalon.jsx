@@ -122,7 +122,7 @@ export default function CalendarioSalon({ salon, puedeEditar, onCambio }) {
         <CancelarSesionModal
           sesion={modal.sesion}
           proponer={cal.proponer}
-          onConfirm={(nota, recuperacion) => cal.cancelar(modal.sesion.id, nota, recuperacion)}
+          onConfirm={(nota, recuperacion, exonerar) => cal.cancelar(modal.sesion.id, nota, recuperacion, exonerar)}
           onClose={() => setModal(null)}
         />
       )}
