@@ -1,0 +1,4 @@
+[
+  {"id":"a419f60f-26ad-4b72-9c4b-949f6adc896b","paquete_id":"bd1cb5ee-f825-4257-be30-e0b1ef85f141","clase_id":null,"sesion_id":null,"tipo":"ajuste","minutos":-2340,"motivo":"Only corresponds to Johanna's held classes.","clave":"manual:4b3d20db-dbad-4f9f-ae9f-807604e13444","created_by":"25330ac5-f735-46c6-8309-4975bfc261b0","created_at":"2026-12-21T14:49:36.503687+00:00"},
+  {"id":"a0070878-7e27-4554-9939-9dd8473b0767","paquete_id":"bd1cb5ee-f825-4257-be30-e0b1ef85f141","clase_id":null,"sesion_id":null,"tipo":"ampliacion","minutos":2340,"motivo":"other","clave":"manual:f7ba8620-f94b-4c42-8e19-376baf626ad5","created_by":"25330ac5-f735-46c6-8309-4975bfc261b0","created_at":"2026-12-21T14:49:58.602423+00:00"}
+]
