@@ -41,14 +41,24 @@ export default function MiPostulacion({ token, servicio = servicioReal }) {
 export function Avance({ datos, token }) {
   const actual = ETAPAS.findIndex((e) => e.id === datos.etapa)
   const cita = datos.entrevista_at ?? datos.capacitacion_at
+  const feedback = datos.feedback && (
+    <section className="mt-4 rounded-2xl border border-peach-200 bg-peach-50 p-4">
+      <h2 className="text-sm font-semibold text-slate-900">Feedback from our team</h2>
+      <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{datos.feedback}</p>
+    </section>
+  )
   return datos.situacion === 'no_continua' ? (
-    <p className="text-sm text-slate-700">Thank you for applying. We will not continue with your application for now.</p>
+    <>
+      <p className="text-sm text-slate-700">Thank you for applying. We will not continue with your application for now.</p>
+      {feedback}
+    </>
   ) : (
     <>
           <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
             {datos.situacion === 'stand_by' ? 'Your profile is on stand by. We will contact you when a course matches your hours.' : TEXTOS[datos.etapa]}
             {cita && <span className="mt-1 block">{cuando(cita)} (Peru time)</span>}
           </p>
+          {feedback}
           {datos.incompleto && (
             <Link to={`/apply/${token}`} className="mt-3 inline-flex min-h-10 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
               Complete your profile

@@ -26,7 +26,7 @@ test('guarda datos limpios y sube foto y CV', async () => {
   assert.deepEqual(s.hecho[0], ['cuenta', 'ana@x.test'])
   assert.equal(s.hecho[1][1].correo, 'ana@x.test')
   assert.deepEqual(s.hecho[1][1].disponibilidad, [{ dia: 1, hora: 8 }])
-  assert.deepEqual(s.hecho.at(-1), ['update', { foto_path: 'i/foto.jpg', cv_path: 'i/cv.pdf' }])
+  assert.deepEqual(s.hecho.at(-1), ['update', { foto_path: 'i/foto.jpg', cv_path: 'i/cv.pdf', etapa: 'validacion' }])
 })
 test('rechaza archivos que no son lo que dicen, sin crear nada', async () => {
   for (const cambios of [{ foto: archivo(PDF) }, { cv: archivo(JPG) }, { foto: undefined }, { demo_url: 'javascript:alert(1)' }, { disponibilidad: 'x' }]) {

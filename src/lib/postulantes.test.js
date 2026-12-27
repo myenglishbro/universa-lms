@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { enlaceWhatsapp, fechaHora, mensajeDe, origenPublico, siguienteEtapa, vistaDe } from './postulantes.js'
+import { bloqueo, enlaceWhatsapp, tarea, fechaHora, mensajeDe, origenPublico, siguienteEtapa, vistaDe } from './postulantes.js'
 
 const p = { nombre: 'Ana María Pérez', etapa: 'entrevista', situacion: 'en_proceso', motivo: 'interno', entrevista_at: '2027-01-05T16:00:00' }
 
@@ -38,4 +38,16 @@ test('a quien le falta foto u horarios se le pide completar el perfil', () => {
   const q = { ...p, token: 'abc', situacion: 'stand_by' }
   assert.match(mensajeDe(q, 'https://u.test'), /\/apply\/abc$/)
   assert.match(mensajeDe({ ...q, foto_path: 'f', disponibilidad: [{ dia: 1, hora: 8 }] }, 'https://u.test'), /\/application\/abc$/)
+})
+test('solo se pide lo que falta', () => {
+  const q = { ...p, etapa: 'postulacion' }
+  assert.match(mensajeDe({ ...q, cv_path: 'c', demo_url: 'd' }), /nos falta tu foto y tus horarios\./)
+  assert.doesNotMatch(mensajeDe({ ...q, cv_path: 'c', demo_url: 'd', foto_path: 'f', disponibilidad: [1] }), /falta|envíanos/)
+})
+test('qué toca hacer y qué impide avanzar', () => {
+  assert.equal(tarea(p, '2027-01-01T00:00').mio, false)
+  assert.equal(tarea(p, '2027-02-01T00:00').texto, 'Record the interview result')
+  assert.equal(tarea({ ...p, etapa: 'contrato' }).texto, 'Waiting for the signed contract')
+  assert.match(bloqueo({ etapa: 'contrato' }), /contract/)
+  assert.equal(bloqueo(p), '')
 })

@@ -8,6 +8,7 @@ export const ETAPAS = [
   { id: 'capacitacion', label: 'Training' },
   { id: 'listo', label: 'Ready to teach' },
 ]
+export const SITUACIONES = { stand_by: 'Stand by', no_continua: 'Not continuing' }
 export const NIVELES_INGLES = ['B2', 'C1', 'C2', 'Native']
 
 export const nombreEtapa = (id) => ETAPAS.find((e) => e.id === id)?.label ?? id
@@ -29,6 +30,48 @@ export function fechaHora(valor) {
 // Dirección pública de la web para los enlaces que se envían; en la computadora de desarrollo (localhost) se usa `respaldo` o ninguna.
 export const origenPublico = (origen, respaldo = '') => (/\/\/(localhost|127\.|192\.168\.)/.test(origen) ? respaldo : origen).replace(/\/+$/, '')
 
+// Lo que aún no ha entregado (los mensajes solo piden esto).
+export function faltantes(p) {
+  return [
+    !p.cv_url && !p.cv_path && 'tu CV',
+    !p.demo_url && 'el video de tu clase modelo',
+    !p.foto_path && 'tu foto',
+    !p.disponibilidad?.length && 'tus horarios',
+  ].filter(Boolean)
+}
+const lista = (x) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} y ${x.at(-1)}` : x[0])
+
+// «2027-01-05T16:00» de ahora en Lima, comparable con las fechas guardadas.
+export const ahoraLima = (d = new Date()) => d.toLocaleString('sv-SE', { timeZone: 'America/Lima' }).replace(' ', 'T').slice(0, 16)
+
+// Qué toca hacer con cada persona. `mio`: le toca al equipo; si no, se está esperando algo.
+export function tarea(p, ahora = ahoraLima()) {
+  const t = (mio, texto) => ({ mio, texto })
+  if (p.situacion === 'no_continua') return t(false, 'Closed')
+  if (p.situacion === 'stand_by') return t(false, 'On hold for a matching course')
+  if (p.etapa === 'postulacion') return faltantes(p).length ? t(false, 'Waiting for their documents') : t(true, 'Review CV and demo')
+  if (p.etapa === 'validacion') return t(true, 'Review CV and demo')
+  if (p.etapa === 'entrevista') {
+    if (!p.entrevista_at) return t(true, 'Schedule the interview')
+    return p.entrevista_at.slice(0, 16) > ahora ? t(false, 'Interview scheduled') : t(true, 'Record the interview result')
+  }
+  if (p.etapa === 'contrato') return p.contrato_recibido ? t(true, 'Move to training') : t(false, 'Waiting for the signed contract')
+  if (p.etapa === 'capacitacion') {
+    if (p.capacitacion_completada) return t(true, 'Approve as ready')
+    if (!p.capacitacion_at) return t(true, 'Schedule the training')
+    return p.capacitacion_at.slice(0, 16) > ahora ? t(false, 'Training scheduled') : t(true, 'Mark training as completed')
+  }
+  return p.es_docente ? t(false, 'Active teacher') : p.user_id ? t(true, 'Activate as teacher') : t(false, 'Waiting for their account')
+}
+
+// Lo que impide pasar a la siguiente etapa ('' = se puede).
+export function bloqueo(p) {
+  if (p.etapa === 'entrevista' && !p.entrevista_at) return 'Save the interview date first.'
+  if (p.etapa === 'contrato' && !p.contrato_recibido) return 'Save the date the signed contract arrived first.'
+  if (p.etapa === 'capacitacion' && !p.capacitacion_completada) return 'Save the training completion date first.'
+  return ''
+}
+
 // Mensaje según dónde va. Nunca incluye el motivo interno. Vacío = no hay nada que avisar.
 export function mensajeDe(p, origen = '') {
   if (p.no_recontactar) return ''
@@ -41,7 +84,9 @@ export function mensajeDe(p, origen = '') {
   if (p.situacion === 'stand_by') return `${hola} Tu perfil queda en espera: te avisaremos cuando tengamos un curso para tu horario.${seguir}`
   if (p.situacion === 'no_continua') return `${hola} Gracias por postular. Por ahora no continuaremos con tu proceso. ¡Te deseamos muchos éxitos!`
   const cuerpo = {
-    postulacion: 'Para avanzar con tu postulación, envíanos tu CV y el video de tu clase modelo.',
+    postulacion: faltantes(p).length
+      ? `Para avanzar con tu postulación nos falta ${lista(faltantes(p))}.`
+      : 'Recibimos tu postulación completa y pronto la revisaremos.',
     validacion: 'Recibimos tu postulación y estamos revisando tu CV y tu clase modelo.',
     entrevista: p.entrevista_at
       ? `Pasaste a la entrevista. Te esperamos el ${fechaHora(p.entrevista_at)} (hora de Perú). ¿Nos confirmas?`
@@ -52,7 +97,8 @@ export function mensajeDe(p, origen = '') {
       : 'Sigue tu capacitación. ¿Qué día y hora te acomoda?',
     listo: '¡Bienvenido al equipo! Ya estás listo para que te asignemos clases.',
   }[p.etapa]
-  return `${hola} ${cuerpo}${seguir}`
+  const comentario = p.feedback ? ' Te dejamos un comentario en tu postulación.' : ''
+  return `${hola} ${cuerpo}${comentario}${seguir}`
 }
 
 export function enlaceWhatsapp(celular, texto) {

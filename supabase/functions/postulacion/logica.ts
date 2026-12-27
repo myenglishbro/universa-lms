@@ -130,7 +130,7 @@ export async function postular(servidor: any, form: { get(k: string): any }) {
     const subidas = await Promise.all(archivos.map((x) => bucket.upload(x.ruta, x.bytes, { contentType: x.mime, upsert: true })))
     const guardado = subidas.some((x: any) => x.error)
       ? { error: true }
-      : await servidor.from('postulantes').update(Object.fromEntries(archivos.map((x) => [x.columna, x.ruta]))).eq('id', id)
+      : await servidor.from('postulantes').update({ ...Object.fromEntries(archivos.map((x) => [x.columna, x.ruta])), ...(token ? {} : { etapa: 'validacion' }) }).eq('id', id)
     if (guardado.error) {
       // Una postulación nueva no queda a medias: se borra para que pueda reintentar. Un perfil existente no se toca.
       if (!token) {
