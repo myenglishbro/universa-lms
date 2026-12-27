@@ -27,6 +27,9 @@ const EncuestasClase = lazy(() => import('./pages/EncuestasClase'))
 const TableroCoordinador = lazy(() => import('./pages/TableroCoordinador'))
 const SupervisionClases = lazy(() => import('./pages/SupervisionClases'))
 const Registros = lazy(() => import('./pages/Registros'))
+const Postulantes = lazy(() => import('./pages/Postulantes'))
+const Postular = lazy(() => import('./pages/Postular'))
+const MiPostulacion = lazy(() => import('./pages/MiPostulacion'))
 const ZonasAdmin = lazy(() => import('./pages/ZonasAdmin'))
 const Frecuencias = lazy(() => import('./pages/Frecuencias'))
 const Login = lazy(() => import('./pages/Login'))
@@ -172,6 +175,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
       {ve('encuestas') && admin && <EncuestasClase />}
       {ve('coordinador') && admin && <TableroCoordinador />}
       {ve('supervision') && admin && <SupervisionClases docentes={data.docentes} />}
+      {ve('postulantes') && <Postulantes />}
       {ve('registros') && <Registros onCambio={data.recargar} puedeEditar={admin} />}
       {ve('zonas') && admin && <ZonasAdmin />}
       {ve('usuarios') && admin && <UsuariosPersonal miCorreo={usuario.email} />}
@@ -252,6 +256,7 @@ export default function App() {
 function AppInterna() {
   const auth = useAuth()
   useHashAntiguo()
+  const { pathname } = useLocation()
   if (!supabase)
     return (
       <Mensaje
@@ -259,6 +264,9 @@ function AppInterna() {
         texto="Create the .env.local file with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (see .env.example) and restart the server."
       />
     )
+  // Formulario de postulación y su seguimiento: públicos, con o sin sesión.
+  if (pathname === '/apply') return <Postular />
+  if (pathname.startsWith('/application/')) return <MiPostulacion token={pathname.split('/')[2]} />
   if (auth.cargando) return <Mensaje titulo="Loading…" />
   if (!auth.session)
     return (

@@ -12,6 +12,7 @@ export const navItems = [
 
   { id: 'estudiantes', label: 'Students', icon: 'users', grupo: 'People' },
   { id: 'docentes', label: 'Teachers', icon: 'teacher', grupo: 'People' },
+  { id: 'postulantes', label: 'Applicants', icon: 'inbox', soloAdmin: true, grupo: 'People' },
   { id: 'registros', label: 'Registered teachers', icon: 'userplus', soloAdmin: true, grupo: 'People' },
 
   { id: 'evaluaciones', label: 'Assessments', icon: 'doc', soloAdmin: true, grupo: 'Content' },
