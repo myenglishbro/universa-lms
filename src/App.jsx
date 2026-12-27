@@ -29,6 +29,7 @@ const SupervisionClases = lazy(() => import('./pages/SupervisionClases'))
 const Registros = lazy(() => import('./pages/Registros'))
 const Postulantes = lazy(() => import('./pages/Postulantes'))
 const Postular = lazy(() => import('./pages/Postular'))
+const Aplicar = lazy(() => import('./pages/Aplicar'))
 const MiPostulacion = lazy(() => import('./pages/MiPostulacion'))
 const ZonasAdmin = lazy(() => import('./pages/ZonasAdmin'))
 const Frecuencias = lazy(() => import('./pages/Frecuencias'))
@@ -175,7 +176,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
       {ve('encuestas') && admin && <EncuestasClase />}
       {ve('coordinador') && admin && <TableroCoordinador />}
       {ve('supervision') && admin && <SupervisionClases docentes={data.docentes} />}
-      {ve('postulantes') && <Postulantes />}
+      {ve('postulantes') && <Postulantes puedeActivar={admin} onActivado={data.recargar} />}
       {ve('registros') && <Registros onCambio={data.recargar} puedeEditar={admin} />}
       {ve('zonas') && admin && <ZonasAdmin />}
       {ve('usuarios') && admin && <UsuariosPersonal miCorreo={usuario.email} />}
@@ -265,7 +266,8 @@ function AppInterna() {
       />
     )
   // Formulario de postulación y su seguimiento: públicos, con o sin sesión.
-  if (pathname === '/apply') return <Postular />
+  if (pathname === '/apply' || pathname === '/apply/') return <Aplicar />
+  if (pathname.startsWith('/apply/')) return <Postular key={pathname} token={pathname.split('/')[2] === 'form' ? '' : pathname.split('/')[2]} />
   if (pathname.startsWith('/application/')) return <MiPostulacion token={pathname.split('/')[2]} />
   if (auth.cargando) return <Mensaje titulo="Loading…" />
   if (!auth.session)

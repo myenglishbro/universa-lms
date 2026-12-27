@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import Button from '../components/ui/Button'
 import Icon from '../components/ui/Icon'
 import useCarga from '../hooks/useCarga'
@@ -11,7 +12,6 @@ const TEXTOS = {
   validacion: 'We are reviewing your CV and demo class.',
   entrevista: 'You passed to the interview.',
   contrato: 'Time to sign your contract. Send it back to us on WhatsApp.',
-  cuenta: 'Create your account on the platform. We sent you the link on WhatsApp.',
   capacitacion: 'Your training is in progress.',
   listo: 'Welcome to the team! You are ready to be assigned classes.',
 }
@@ -31,18 +31,29 @@ export default function MiPostulacion({ token, servicio = servicioReal }) {
     )
   if (!datos) return <Marco titulo="Link not found"><p className="text-sm text-slate-600">Check that you opened the complete link, or write to us on WhatsApp.</p></Marco>
 
-  const actual = ETAPAS.findIndex((e) => e.id === datos.etapa)
-  const cita = datos.entrevista_at ?? datos.capacitacion_at
   return (
     <Marco titulo={`Hi, ${datos.nombre}`} texto="This is where your application stands.">
-      {datos.situacion === 'no_continua' ? (
-        <p className="text-sm text-slate-700">Thank you for applying. We will not continue with your application for now.</p>
-      ) : (
-        <>
+      <Avance datos={datos} token={token} />
+    </Marco>
+  )
+}
+
+export function Avance({ datos, token }) {
+  const actual = ETAPAS.findIndex((e) => e.id === datos.etapa)
+  const cita = datos.entrevista_at ?? datos.capacitacion_at
+  return datos.situacion === 'no_continua' ? (
+    <p className="text-sm text-slate-700">Thank you for applying. We will not continue with your application for now.</p>
+  ) : (
+    <>
           <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
             {datos.situacion === 'stand_by' ? 'Your profile is on stand by. We will contact you when a course matches your hours.' : TEXTOS[datos.etapa]}
             {cita && <span className="mt-1 block">{cuando(cita)} (Peru time)</span>}
           </p>
+          {datos.incompleto && (
+            <Link to={`/apply/${token}`} className="mt-3 inline-flex min-h-10 items-center rounded-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700">
+              Complete your profile
+            </Link>
+          )}
           <ol className="mt-5 space-y-3">
             {ETAPAS.map((e, i) => (
               <li key={e.id} aria-current={i === actual ? 'step' : undefined} className="flex items-center gap-3 text-sm">
@@ -53,8 +64,6 @@ export default function MiPostulacion({ token, servicio = servicioReal }) {
               </li>
             ))}
           </ol>
-        </>
-      )}
-    </Marco>
+    </>
   )
 }

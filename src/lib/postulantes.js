@@ -5,7 +5,6 @@ export const ETAPAS = [
   { id: 'validacion', label: 'CV & demo review' },
   { id: 'entrevista', label: 'Interview' },
   { id: 'contrato', label: 'Contract' },
-  { id: 'cuenta', label: 'Platform account' },
   { id: 'capacitacion', label: 'Training' },
   { id: 'listo', label: 'Ready to teach' },
 ]
@@ -34,7 +33,11 @@ export const origenPublico = (origen, respaldo = '') => (/\/\/(localhost|127\.|1
 export function mensajeDe(p, origen = '') {
   if (p.no_recontactar) return ''
   const hola = `Hola ${p.nombre.trim().split(/\s+/)[0]}, te saluda UNIVERSA.`
-  const seguir = origen && p.token ? ` Sigue tu proceso aquí: ${origen}/application/${p.token}` : ''
+  // Si aún faltan la foto o los horarios (p. ej. cargados del Excel), el enlace es el de completar el perfil.
+  const falta = !p.foto_path || !p.disponibilidad?.length
+  const completar = falta && (p.situacion === 'stand_by' || p.etapa === 'postulacion' || p.etapa === 'validacion')
+  const avance = p.user_id ? `${origen}/ingresar` : `${origen}/application/${p.token}`
+  const seguir = !origen || !p.token ? '' : completar ? ` Completa tu perfil aquí: ${origen}/apply/${p.token}` : ` Sigue tu proceso aquí: ${avance}`
   if (p.situacion === 'stand_by') return `${hola} Tu perfil queda en espera: te avisaremos cuando tengamos un curso para tu horario.${seguir}`
   if (p.situacion === 'no_continua') return `${hola} Gracias por postular. Por ahora no continuaremos con tu proceso. ¡Te deseamos muchos éxitos!`
   const cuerpo = {
@@ -44,7 +47,6 @@ export function mensajeDe(p, origen = '') {
       ? `Pasaste a la entrevista. Te esperamos el ${fechaHora(p.entrevista_at)} (hora de Perú). ¿Nos confirmas?`
       : 'Pasaste a la entrevista. ¿Qué día y hora te acomoda?',
     contrato: 'Pasaste a la firma de contrato. Cuando lo recibas, envíanoslo firmado por este medio.',
-    cuenta: `Ya puedes crear tu cuenta en nuestra plataforma, con este mismo correo${p.correo ? ` (${p.correo})` : ''}${origen ? `: ${origen}/registro-profesor` : '.'}`,
     capacitacion: p.capacitacion_at
       ? `Tu capacitación es el ${fechaHora(p.capacitacion_at)} (hora de Perú)${p.capacitacion_responsable ? ` con ${p.capacitacion_responsable}` : ''}.`
       : 'Sigue tu capacitación. ¿Qué día y hora te acomoda?',

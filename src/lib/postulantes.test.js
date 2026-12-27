@@ -9,7 +9,7 @@ test('la bandeja usa la etapa, salvo en stand by o no continúa', () => {
   assert.equal(vistaDe({ ...p, situacion: 'stand_by' }), 'stand_by')
 })
 test('etapa siguiente', () => {
-  assert.equal(siguienteEtapa('contrato').id, 'cuenta')
+  assert.equal(siguienteEtapa('contrato').id, 'capacitacion')
   assert.equal(siguienteEtapa('listo'), null)
 })
 test('fecha y hora en español', () => {
@@ -32,5 +32,10 @@ test('los enlaces no apuntan a localhost y llevan el seguimiento privado', () =>
   assert.equal(origenPublico('http://localhost:5173', 'https://u.test/'), 'https://u.test')
   assert.equal(origenPublico('https://u.test'), 'https://u.test')
   assert.match(mensajeDe({ ...p, token: 'abc' }, 'https://u.test'), /https:\/\/u\.test\/application\/abc$/)
-  assert.doesNotMatch(mensajeDe({ ...p, etapa: 'cuenta' }), /registro-profesor/)
+  assert.match(mensajeDe({ ...p, token: 'abc', user_id: 'u' }, 'https://u.test'), /https:\/\/u\.test\/ingresar$/)
+})
+test('a quien le falta foto u horarios se le pide completar el perfil', () => {
+  const q = { ...p, token: 'abc', situacion: 'stand_by' }
+  assert.match(mensajeDe(q, 'https://u.test'), /\/apply\/abc$/)
+  assert.match(mensajeDe({ ...q, foto_path: 'f', disponibilidad: [{ dia: 1, hora: 8 }] }, 'https://u.test'), /\/application\/abc$/)
 })

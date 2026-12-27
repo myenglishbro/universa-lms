@@ -11,6 +11,8 @@ import Button from './components/ui/Button'
 import TarjetaAnuncio from './components/anuncios/TarjetaAnuncio'
 import { marcarAnuncioLeido, misAnuncios } from './services/anuncios'
 import { consultasSinLeer } from './services/tickets'
+import { miPostulacion } from './services/postulantes'
+import { Avance } from './pages/MiPostulacion'
 const AnunciosPortal = lazy(() => import('./pages/portal/AnunciosPortal'))
 const MisCursos = lazy(() => import('./pages/portal/MisCursos'))
 const MisSalones = lazy(() => import('./pages/portal/MisSalones'))
@@ -91,6 +93,26 @@ function MiCuenta({ email }) {
 // Portal del estudiante, del docente o del profesor recién registrado (`postulante`, a la espera de activación).
 // Cada vista solo consulta funciones de Supabase que devuelven lo que corresponde a la cuenta.
 // La página sale de la URL (/docente/perfil, /estudiante/cursos…): recargar, volver atrás y compartir el enlace funcionan.
+function MiAvance({ datos, onRecargar }) {
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h1 className="text-3xl font-bold tracking-tight text-brand-700">Hi, {datos.nombre}</h1>
+      <p className="mt-1 text-sm text-slate-500">This is where your application stands.</p>
+      <Card className="mt-5 p-5">
+        <Avance datos={datos} token={datos.token} />
+        {datos.situacion !== 'no_continua' && !datos.incompleto && (
+          <a href={`/apply/${datos.token}`} className="mt-5 inline-block text-sm font-semibold text-brand-700 hover:underline">
+            Update my profile and hours
+          </a>
+        )}
+        <button type="button" onClick={onRecargar} className="mt-3 block text-sm text-slate-500 hover:underline">
+          Already activated? Refresh my access
+        </button>
+      </Card>
+    </div>
+  )
+}
+
 export default function PortalApp({ vista, email, vistas, onCambiarVista, onSignOut, onRecargar }) {
   const navigate = useNavigate()
   const base = `/${vista}`
@@ -132,9 +154,16 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
   // Primero los importantes y, entre iguales, el más antiguo.
   const siguiente = [...nuevos].reverse().sort((a, b) => b.importante - a.importante)[0]
   const ventanaAnuncio = Boolean(siguiente) && !pospuesto && pagina !== 'anuncios'
-  if (!items[vista].some((i) => i.id === pagina)) return <Navigate to={`${base}/${items[vista][0].id}`} replace />
+  // Quien postuló ve el avance de su postulación; quien se registró con el enlace antiguo sigue viendo su registro.
+  const [postulacion, setPostulacion] = useState(undefined)
+  useEffect(() => {
+    if (vista === 'postulante') miPostulacion().then(setPostulacion).catch(() => setPostulacion(null))
+  }, [vista])
+  if (vista === 'postulante' && postulacion === undefined) return <p className="p-6 text-sm text-slate-500">Loading…</p>
+  const menu = vista === 'postulante' && postulacion ? [{ id: 'postulacion', label: 'My application', icon: 'list' }, cuenta] : items[vista]
+  if (!menu.some((i) => i.id === pagina)) return <Navigate to={`${base}/${menu[0].id}`} replace />
   return (
-    <Layout base={base} current={pagina} onNavigate={(id) => navigate(`${base}/${id}`)} usuario={{ email, rol: vista }} onSignOut={onSignOut} items={items[vista]} vistas={vistas} vista={vista} onCambiarVista={onCambiarVista} badges={{ soporte: sinLeer, anuncios: nuevos.length }}>
+    <Layout base={base} current={pagina} onNavigate={(id) => navigate(`${base}/${id}`)} usuario={{ email, rol: vista }} onSignOut={onSignOut} items={menu} vistas={vistas} vista={vista} onCambiarVista={onCambiarVista} badges={{ soporte: sinLeer, anuncios: nuevos.length }}>
       {ventanaAnuncio && (
         <Modal title="Announcement" subtitulo={nuevos.length > 1 ? `${nuevos.length} new` : undefined} onClose={() => setPospuesto(true)} wide>
           <TarjetaAnuncio key={siguiente.id} anuncio={siguiente} />
@@ -160,6 +189,8 @@ export default function PortalApp({ vista, email, vistas, onCambiarVista, onSign
         <BancoDocente />
       ) : pagina === 'zona' ? (
         <ZonaDocumentos zona={vista === 'docente' ? 'docentes' : 'estudiantes'} />
+      ) : pagina === 'postulacion' ? (
+        <MiAvance datos={postulacion} onRecargar={onRecargar} />
       ) : pagina === 'perfil' ? (
         <MiPerfil estado={vista} onRecargar={onRecargar} />
       ) : vista === 'estudiante' ? (

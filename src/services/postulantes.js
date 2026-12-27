@@ -25,6 +25,12 @@ export async function enviarPostulacion(form) {
   const cuerpo = await error.context?.json?.().catch(() => null)
   throw new Error(cuerpo?.error || 'Could not send your application. Check your connection and try again.')
 }
+export const datosParaCompletar = (token) => rpc('datos_para_completar', { p_token: token })
+export const miPostulacion = () => rpc('mi_postulacion')
+export async function entrar(email, password) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw new Error(error.message)
+}
 export const seguimientoPostulacion = (token) => rpc('seguimiento_postulacion', { p_token: token })
 export const guardarPostulante = (v) => rpc('admin_guardar_postulante', { p_datos: v })
 export const moverPostulante = (id, cambios) => rpc('admin_mover_postulante', { p_id: id, p_cambios: cambios })

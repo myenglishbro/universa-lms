@@ -13,6 +13,7 @@ import { aConjunto, resumenDisponibilidad } from '../lib/disponibilidad'
 import { diasEsperando, enlaceWhatsapp, ETAPAS, fechaHora, mensajeDe, NIVELES_INGLES, nombreEtapa, origenPublico, siguienteEtapa, vistaDe } from '../lib/postulantes'
 import { hoyLima } from '../lib/salones'
 import * as servicioReal from '../services/postulantes'
+import { convertirEnDocente } from '../services/registros'
 
 const ORIGEN = origenPublico(window.location.origin, import.meta.env.VITE_SITIO_URL)
 const VISTAS = [...ETAPAS, { id: 'stand_by', label: 'Stand by' }, { id: 'no_continua', label: 'Not continuing' }]
@@ -176,7 +177,7 @@ function Historial({ id, version, servicio }) {
   )
 }
 
-function Ficha({ p, servicio, onCambio, onClose }) {
+function Ficha({ p, servicio, onCambio, onClose, puedeActivar }) {
   const [editando, setEditando] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -235,10 +236,23 @@ function Ficha({ p, servicio, onCambio, onClose }) {
                 <Icon name="copy" className="h-4 w-4" /> Copy tracking link
               </Button>
             )}
+            {ORIGEN && p.situacion !== 'no_continua' && (
+              <Button variant="ghost" onClick={() => ejecutar(() => navigator.clipboard.writeText(`${ORIGEN}/apply/${p.token}`), 'Profile link copied.')}>
+                <Icon name="user" className="h-4 w-4" /> Copy profile link
+              </Button>
+            )}
             <Button variant="ghost" onClick={() => setEditando(true)}>
               <Icon name="pencil" className="h-4 w-4" /> Edit details
             </Button>
           </div>
+          {puedeActivar && p.user_id && !p.es_docente && p.situacion !== 'no_continua' && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-50 px-4 py-3">
+              <p className="text-sm text-brand-800">Contract signed and trained? Activating gives this account the teacher menu.</p>
+              <Button disabled={ocupado} onClick={() => ejecutar(() => convertirEnDocente(p.user_id), 'Done: they are now a teacher.')}>
+                <Icon name="teacher" className="h-4 w-4" /> Activate as teacher
+              </Button>
+            </div>
+          )}
           {/* La clave reinicia los campos al cambiar de etapa o situación. */}
           <Seguimiento key={`${p.etapa}-${p.situacion}`} p={p} ejecutar={ejecutar} ocupado={ocupado} servicio={servicio} />
           {p.disponibilidad?.length > 0 && (
@@ -280,7 +294,7 @@ function Nuevo({ servicio, onCambio, onClose }) {
   )
 }
 
-export default function Postulantes({ servicio = servicioReal }) {
+export default function Postulantes({ servicio = servicioReal, puedeActivar = false, onActivado }) {
   const cargar = useCallback(() => servicio.listarPostulantes(), [servicio])
   const { datos, cargando, error, recargar } = useCarga(cargar, [])
   const [vista, setVista] = useState('todos')
@@ -367,7 +381,7 @@ export default function Postulantes({ servicio = servicioReal }) {
           </ul>
         )}
       </Card>
-      {abierto && <Ficha p={abierto} servicio={servicio} onCambio={recargar} onClose={() => setAbiertoId(null)} />}
+      {abierto && <Ficha p={abierto} puedeActivar={puedeActivar} servicio={servicio} onCambio={async () => { await recargar(); await onActivado?.() }} onClose={() => setAbiertoId(null)} />}
       {nuevo && <Nuevo servicio={servicio} onCambio={recargar} onClose={() => setNuevo(false)} />}
     </>
   )
