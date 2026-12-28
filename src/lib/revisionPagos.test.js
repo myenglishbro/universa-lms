@@ -90,3 +90,18 @@ test('lo que falta revisar nunca cuenta como cumplido', () => {
   assert.equal(listo.estado, 'listo')
   assert.equal(carita(listo.avance).pct, 100)
 })
+
+test('Task 1 y 2 se fechan en el Writing Test, no en las unidades 1 y 2', () => {
+  const writing = { modulo: 3, modulo_nombre: 'Module 3', nombre: 'Writing', tipo: 'writing', unidades: ['Task 1', 'Task 2'], participacion: false, registradas: {} }
+  const n = { alumnos: 2, evaluaciones: [writing] }
+  assert.deepEqual(notasDelCurso(n, temario, '2026-12-28').debidas, [])
+  assert.deepEqual(notasDelCurso(n, temario, '2027-01-15').debidas.map((x) => [x.nombre, x.fecha]), [['Writing Task 1 (Module 3)', '2027-01-08'], ['Writing Task 2 (Module 3)', '2027-01-08']])
+})
+
+test('la participación se pide por clase sin registrar y se publica al cerrar el módulo', () => {
+  const e = { modulo: 3, modulo_nombre: 'Module 3', nombre: 'Participation', tipo: 'participacion', unidades: [], participacion: false, registradas: {}, sin_participacion: [], fin_modulo: '2027-01-04' }
+  const pedir = (cambios) => notasDelCurso({ alumnos: 2, evaluaciones: [{ ...e, ...cambios }] }, temario, '2026-12-28').debidas.map((x) => x.detalle)
+  assert.deepEqual(pedir({}), [])
+  assert.deepEqual(pedir({ sin_participacion: ['2026-12-16'] }), ['not recorded on Dec 16'])
+  assert.deepEqual(pedir({ fin_modulo: '2026-12-16' }), ['2 to publish'])
+})

@@ -90,6 +90,14 @@ begin
                    select jsonb_agg(jsonb_build_object(
                             'modulo', m.orden, 'modulo_nombre', m.nombre, 'nombre', ev.nombre, 'tipo', cp.tipo, 'unidades', to_jsonb(ev.unidades),
                             'participacion', cp.tipo = 'formative' and coalesce(cp.peso_participacion, 0) > 0,
+                            -- Clases del módulo ya pasadas donde falta registrar la participación de algún estudiante.
+                            'sin_participacion', case when cp.tipo = 'participacion' or (cp.tipo = 'formative' and coalesce(cp.peso_participacion, 0) > 0) then coalesce((
+                              select jsonb_agg(sm.fecha order by sm.fecha) from public.eval_sesiones_modulo(m.id) sm
+                               where sm.fecha < v_hoy and exists (
+                                 select 1 from public.matriculas x where x.salon_id = h.salon_id and x.estado = 'activa'
+                                    and not exists (select 1 from public.eval_participaciones p where p.evaluacion_id = ev.id and p.sesion_id = sm.sesion_id and p.alumno_id = x.alumno_id)
+                                    and not exists (select 1 from public.eval_part_excluidas(m.id, x.alumno_id) q where q.sesion_id = sm.sesion_id))), '[]'::jsonb) end,
+                            'fin_modulo', (select max(sm.fecha) from public.eval_sesiones_modulo(m.id) sm),
                             'registradas', coalesce((
                               select jsonb_object_agg(u.unidad, jsonb_build_object('publicadas', u.pub, 'borradores', u.bor))
                                 from (select k.unidad, count(*) filter (where k.estado = 'publicada') as pub, count(*) filter (where k.estado = 'borrador') as bor

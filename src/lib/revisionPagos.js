@@ -53,17 +53,39 @@ export function notasDelCurso(notas, temario, hoy) {
     const faltan = Math.max(notas.alumnos - r.publicadas - r.borradores, 0)
     if (faltan || r.borradores) debidas.push({ nombre, fecha, faltan, borradores: r.borradores })
   }
-  for (const e of notas.evaluaciones) {
-    const finModulo = () => ultimaFecha(temario, (c) => c.lineas.some((t) => t.startsWith(`MODULE TEST ${e.modulo}`)))
-    if (e.unidades.length) {
-      const fechas = e.unidades.map((u) => ultimaFecha(temario, (c) => trabajaUnidad(c, Number(u.match(/\d+/)?.[0]))))
-      e.unidades.forEach((u, i) => revisar(e, u, `${e.nombre} ${u}`, fechas[i]))
-      if (e.participacion) revisar(e, '', `${e.nombre} participation (${e.modulo_nombre})`, fechas.at(-1))
-    } else {
-      const marca = LINEA_EVALUACION[e.tipo]
-      const fecha = marca ? ultimaFecha(temario, (c) => c.lineas.some((t) => t.startsWith(`${marca} ${e.modulo}`))) : finModulo()
-      revisar(e, '', `${e.nombre} (${e.modulo_nombre})`, fecha)
+  // La participación se registra clase por clase; su nota solo se puede publicar cuando pasó la última clase del módulo.
+  const participacion = (e) => {
+    const nombre = `${e.nombre} participation (${e.modulo_nombre})`
+    const sinRegistro = (e.sin_participacion ?? []).filter((f) => f <= limite)
+    const cerrado = Boolean(e.fin_modulo) && e.fin_modulo <= limite
+    if (!sinRegistro.length && !cerrado) {
+      if (e.fin_modulo && (!proxima || e.fin_modulo < proxima.fecha)) proxima = { nombre, fecha: e.fin_modulo }
+      return
     }
+    total += 1
+    if (sinRegistro.length) {
+      debidas.push({ nombre, fecha: sinRegistro.at(-1), detalle: `not recorded on ${listaFechas(sinRegistro)}` })
+      return
+    }
+    const sinPublicar = notas.alumnos - (e.registradas['']?.publicadas ?? 0)
+    if (sinPublicar > 0) debidas.push({ nombre, fecha: e.fin_modulo, detalle: `${sinPublicar} to publish` })
+  }
+  for (const e of notas.evaluaciones) {
+    if (e.tipo === 'participacion') {
+      participacion(e)
+      continue
+    }
+    // Solo las «Unit N» se fechan por unidad. «Task 1» y «Task 2» del Writing son partes de la misma evaluación.
+    const porUnidad = e.unidades.length > 0 && e.unidades.every((u) => /^Unit \d+$/.test(u))
+    if (porUnidad) {
+      const fechas = e.unidades.map((u) => ultimaFecha(temario, (c) => trabajaUnidad(c, Number(u.match(/\d+/)[0]))))
+      e.unidades.forEach((u, i) => revisar(e, u, `${e.nombre} ${u}`, fechas[i]))
+    } else {
+      const marca = LINEA_EVALUACION[e.tipo] ?? 'MODULE TEST'
+      const fecha = ultimaFecha(temario, (c) => c.lineas.some((t) => t.startsWith(`${marca} ${e.modulo}`)))
+      for (const u of e.unidades.length ? e.unidades : ['']) revisar(e, u, `${e.nombre}${u ? ` ${u}` : ''} (${e.modulo_nombre})`, fecha)
+    }
+    if (e.participacion) participacion(e)
   }
   return { debidas, proxima, total }
 }
@@ -129,7 +151,7 @@ export function controles(c) {
   }
 }
 
-export const detalleNota = (n) => [n.faltan && `${n.faltan} to enter`, n.borradores && `${n.borradores} to publish`].filter(Boolean).join(', ')
+export const detalleNota = (n) => n.detalle ?? [n.faltan && `${n.faltan} to enter`, n.borradores && `${n.borradores} to publish`].filter(Boolean).join(', ')
 
 // Lo que el docente tiene que actualizar en un curso, en frases. Vacío = curso al día.
 export function pendientesCurso(c) {
@@ -141,7 +163,7 @@ export function pendientesCurso(c) {
   if (k.video.estado === 'pendiente') lista.push(`Upload recordings: ${listaFechas(c.sin_video)}`)
   if (k.notas.estado === 'pendiente') {
     if (!notasCalculables(c)) lista.push('Enter and publish the grades of this course')
-    else for (const n of c.notas_debidas) lista.push(`Grades – ${n.nombre}, class of ${fechaCorta(n.fecha)}: ${detalleNota(n)}`)
+    else for (const n of c.notas_debidas) lista.push(n.detalle ? `${n.nombre}: ${n.detalle}` : `Grades – ${n.nombre}, class of ${fechaCorta(n.fecha)}: ${detalleNota(n)}`)
   }
   if (k.materiales.estado === 'pendiente') {
     const x = c.proyectos?.actual ?? c.proyectos?.siguiente
