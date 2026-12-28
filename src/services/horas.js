@@ -1,4 +1,8 @@
+import { courseAdvanceDeSalon } from '../lib/courseAdvance'
+import { aplicarCambios } from '../lib/courseAdvanceCambios'
+import { temarioDeSalon } from '../lib/revisionPagos'
 import { supabase } from '../lib/supabase'
+import { cambiosCourseAdvance, parametrosCourseAdvance, sesionesCourseAdvance } from './courseAdvance'
 import { datos } from './util'
 
 const rpc = async (nombre, args) => datos(await supabase.rpc(nombre, args))
@@ -34,3 +38,12 @@ export const tiposAdicionales = () => rpc('tipos_adicionales_lista')
 export const crearTipoAdicional = (nombre, precio) => rpc('crear_tipo_adicional', { p_nombre: nombre, p_precio: precio })
 export const agregarHoraAdicionalAdmin = ({ docente, tipo, fecha, hora, minutos, descripcion }) => rpc('agregar_hora_adicional_admin', { p_docente: docente, p_tipo: tipo, p_fecha: fecha, p_hora: hora, p_minutos: minutos, p_descripcion: descripcion })
 export const asignarDocenteClases = (salonId, docenteId, hasta) => rpc('asignar_docente_clases', { p_salon: salonId, p_docente: docenteId, p_hasta: hasta })
+// Administración: revisión previa al pago (pendientes por docente y curso, observaciones, plazos y descuento).
+export const revisionPagos = (desde, hasta) => rpc('revision_pagos', { p_desde: desde, p_hasta: hasta })
+export const guardarRevisionCurso = (docenteId, desde, grupoId, observaciones, materiales) => rpc('guardar_revision_curso', { p_docente: docenteId, p_desde: desde, p_grupo: grupoId, p_observaciones: observaciones || null, p_materiales: materiales })
+export const guardarRevisionPago = (docenteId, desde, solicitado, limite, nueva, descuento) => rpc('guardar_revision_pago', { p_docente: docenteId, p_desde: desde, p_solicitado: solicitado, p_limite: limite, p_nueva: nueva, p_descuento: descuento })
+// Clases del salón con lo que toca en cada una (Course Advance con los cambios de administración).
+export async function temarioSalon(salonId) {
+  const [p, cambios, sesiones] = await Promise.all([parametrosCourseAdvance(salonId), cambiosCourseAdvance(salonId), sesionesCourseAdvance(salonId)])
+  return p ? temarioDeSalon(aplicarCambios(courseAdvanceDeSalon(p), cambios), sesiones) : null
+}

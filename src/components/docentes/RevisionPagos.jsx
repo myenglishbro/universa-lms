@@ -1,0 +1,345 @@
+import { useCallback, useState } from 'react'
+import useCarga from '../../hooks/useCarga'
+import { etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, moverPeriodo } from '../../lib/horasDocentes'
+import { agruparRevision, controles, correoPendientes, detalleNota, ETIQUETA_ESTADO, fechaCorta, notasDocente, periodoARevisar, reporteRevisionHtml, sumarDias, sustituciones } from '../../lib/revisionPagos'
+import * as servicioReal from '../../services/horas'
+import Badge from '../ui/Badge'
+import Button from '../ui/Button'
+import Card from '../ui/Card'
+import Field, { inputClass } from '../ui/Field'
+import Icon from '../ui/Icon'
+import Modal from '../ui/Modal'
+
+const COLOR_ESTADO = { listo: 'brand', solicitar: 'peach', esperando: 'slate', vencido: 'rose' }
+const VACIO = { cursos: [], revisiones: [], faltas: [] }
+
+function Control({ k, children }) {
+  if (k.estado === 'na') return <span className={k.texto === '—' ? 'text-slate-300' : 'text-xs text-slate-500'}>{k.texto}</span>
+  const ok = k.estado === 'ok'
+  return (
+    <>
+      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-peach-100 text-peach-700'}`}>
+        {ok && <Icon name="check" className="h-3 w-3" />}
+        {k.texto}
+      </span>
+      {k.fechas && <span className="mt-1 block max-w-36 text-xs text-slate-600">{k.fechas.map(fechaCorta).join(', ')}</span>}
+      {children}
+    </>
+  )
+}
+
+// Observaciones y estado de los materiales de un curso.
+function EditarCurso({ curso, onClose, onGuardar }) {
+  const [obs, setObs] = useState(curso.observaciones ?? '')
+  const [materiales, setMateriales] = useState(curso.materiales_manual == null ? '' : String(curso.materiales_manual))
+  const [guardando, setGuardando] = useState(false)
+  const [falla, setFalla] = useState('')
+  const guardar = async () => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onGuardar(obs, materiales === '' ? null : materiales === 'true')
+      onClose()
+    } catch (e) {
+      setFalla(e.message)
+      setGuardando(false)
+    }
+  }
+  return (
+    <Modal title="Course notes" subtitulo={`${curso.curso} · ${curso.docente}`} onClose={onClose}>
+      <div className="space-y-4">
+        {curso.tipo === 'salon' && (
+          <label className="block text-sm font-medium text-slate-700">
+            Materials
+            <select value={materiales} onChange={(e) => setMateriales(e.target.value)} className={`${inputClass} mt-1 w-full`}>
+              <option value="">Automatic ({curso.sin_material.length} class(es) without material)</option>
+              <option value="true">Complete</option>
+              <option value="false">Pending</option>
+            </select>
+          </label>
+        )}
+        <Field label="Observations" value={obs} onChange={(e) => setObs(e.target.value)} maxLength={600} placeholder="E.g. Audio missing in the recording of Dec 10" />
+        {falla && <p role="alert" className="text-sm text-rose-700">{falla}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="button" onClick={guardar} disabled={guardando}>{guardando ? 'Saving…' : 'Save'}</Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// Fecha límite, descuento de la segunda revisión y correo listo para enviar.
+function Seguimiento({ docente, periodo, onClose, onGuardar }) {
+  const r = docente.revision
+  const vencido = docente.estado === 'vencido'
+  const [limite, setLimite] = useState(r?.fecha_limite ?? sumarDias(hoyLima(), 3))
+  const [nueva, setNueva] = useState(r?.fecha_nueva ?? (vencido ? sumarDias(hoyLima(), 3) : ''))
+  const [descuento, setDescuento] = useState(String(Number(r?.descuento_pct) || ''))
+  const [guardando, setGuardando] = useState(false)
+  const [falla, setFalla] = useState('')
+  const [copiado, setCopiado] = useState(false)
+  const pct = Number(descuento) || 0
+  const valido = !!limite && pct >= 0 && pct <= 100 && (!nueva || nueva >= limite)
+  const { asunto, cuerpo } = correoPendientes(docente, periodo, { limite: nueva || limite || hoyLima(), descuento: pct })
+
+  const guardar = async (solicitado, cerrar) => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onGuardar(solicitado, limite, nueva || null, pct)
+      if (cerrar) onClose()
+    } catch (e) {
+      setFalla(e.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(`${asunto}\n\n${cuerpo}`)
+      setCopiado(true)
+    } catch {
+      setFalla('Could not copy: select the text and copy it manually.')
+    }
+  }
+  return (
+    <Modal title="Follow up with the teacher" subtitulo={`${docente.docente} · ${etiquetaPeriodo(periodo)}`} onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Deadline" type="date" value={limite} onChange={(e) => setLimite(e.target.value)} />
+          <Field label="New deadline (2nd review)" type="date" value={nueva} min={limite} onChange={(e) => setNueva(e.target.value)} />
+          <Field label="Discount %" type="number" min={0} max={100} step="0.5" value={descuento} onChange={(e) => setDescuento(e.target.value)} placeholder="0" />
+        </div>
+        <p className="text-xs text-slate-500">The discount applies only to the courses that still have pending items; it disappears from a course once it is complete.</p>
+        {docente.pendientes > 0 && (
+          <div>
+            <p className="text-sm font-medium text-slate-700">Email {docente.correo ? `to ${docente.correo}` : '(this teacher has no email on file)'}</p>
+            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 font-sans text-xs text-slate-700">{`${asunto}\n\n${cuerpo}`}</pre>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={copiar}>
+                <Icon name="copy" className="h-4 w-4" /> {copiado ? 'Copied' : 'Copy email'}
+              </Button>
+              {docente.correo && (
+                <a className="inline-flex items-center rounded-full border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50" href={`mailto:${docente.correo}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`}>
+                  Open in mail app
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+        {falla && <p role="alert" className="text-sm text-rose-700">{falla}</p>}
+        <div className="flex flex-wrap justify-between gap-2">
+          {r?.solicitado_at ? (
+            <Button type="button" variant="ghost" onClick={() => guardar(false, true)} disabled={guardando || !valido}>Mark as not requested</Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>Close</Button>
+            <Button type="button" onClick={() => guardar(true, true)} disabled={guardando || !valido}>
+              {guardando ? 'Saving…' : r?.solicitado_at ? 'Save changes' : 'Mark as requested'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function Docente({ d, onSeguimiento, onEditar }) {
+  return (
+    <Card className="overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div>
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+            {d.docente}
+            <Badge color={COLOR_ESTADO[d.estado]}>{ETIQUETA_ESTADO[d.estado]}</Badge>
+            {d.estado !== 'listo' && d.limite && <span className="text-xs font-normal text-slate-500">due {fechaCorta(d.limite)}</span>}
+          </p>
+          {d.faltas.length > 0 && <p className="mt-0.5 text-xs text-rose-700">Absences: {d.faltas.map((f) => `${fechaCorta(f.fecha)} ${f.nombre}`).join('; ')}</p>}
+        </div>
+        <div className="flex items-center gap-3">
+          <p className="text-right">
+            <span className="block text-lg font-bold tabular-nums text-brand-700">{fmtSoles(d.neto)}</span>
+            {d.descuento > 0 && <span className="block text-xs tabular-nums text-rose-700">− {fmtSoles(d.descuento)} discount</span>}
+          </p>
+          <Button type="button" variant={d.estado === 'solicitar' || d.estado === 'vencido' ? 'primary' : 'secondary'} onClick={() => onSeguimiento(d.docente_id)}>
+            {d.estado === 'solicitar' ? 'Request by email' : 'Follow up'}
+          </Button>
+        </div>
+      </header>
+      <div className="overflow-x-auto border-t border-slate-100">
+        <table className="w-full min-w-[900px] text-sm">
+          <thead className="text-left text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-2">Course</th>
+              <th className="px-2 py-2">Videos</th>
+              <th className="px-2 py-2">Grades</th>
+              <th className="px-2 py-2">Materials</th>
+              <th className="px-2 py-2">Attendance</th>
+              <th className="px-2 py-2">Substitution</th>
+              <th className="px-2 py-2">Teacher record and observations</th>
+              <th className="px-2 py-2 text-right">Amount</th>
+              <th className="w-10" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {d.cursos.map((c) => {
+              const k = controles(c)
+              const registro = notasDocente(c)
+              return (
+                <tr key={c.grupo_id} className="align-top">
+                  <td className="px-4 py-2">
+                    <span className="font-medium text-slate-900">{c.curso}</span>
+                    <span className="block text-xs text-slate-500">{fmtMinutos(c.minutos)}</span>
+                  </td>
+                  <td className="px-2 py-2"><Control k={k.video} /></td>
+                  <td className="px-2 py-2">
+                    <Control k={k.notas} />
+                    {c.notas_debidas.map((n) => <span key={n.nombre} className="mt-1 block max-w-48 text-xs text-slate-600">{n.nombre}: {detalleNota(n)}</span>)}
+                    {c.proxima && <span className="mt-1 block max-w-48 text-xs text-slate-400">Next: {c.proxima.nombre}, {fechaCorta(c.proxima.fecha)}</span>}
+                  </td>
+                  <td className="px-2 py-2"><Control k={k.materiales} /></td>
+                  <td className="px-2 py-2"><Control k={k.asistencia} /></td>
+                  <td className="max-w-56 px-2 py-2 text-xs text-slate-600">
+                    {sustituciones(c).map((s) => <span key={s} className="block font-medium text-brand-700">{s}</span>)}
+                    {!c.reemplazado.length && !c.cubrio.length && <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="max-w-72 px-2 py-2 text-xs text-slate-600">
+                    {registro.map((n) => <span key={n} className="block">{n}</span>)}
+                    {c.observaciones && <span className="block italic">{c.observaciones}</span>}
+                    {!registro.length && !c.observaciones && <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                    <span className={c.descuento ? 'block text-xs text-slate-400 line-through' : 'font-semibold text-slate-700'}>{fmtSoles(c.monto)}</span>
+                    {c.descuento > 0 && <span className="font-semibold text-rose-700">{fmtSoles(c.neto)}</span>}
+                  </td>
+                  <td className="px-2 py-2">
+                    <button type="button" onClick={() => onEditar(c)} className="rounded-md p-1.5 text-slate-400 hover:bg-brand-50 hover:text-brand-700" aria-label={`Notes of ${c.curso}`} title="Observations and materials">
+                      <Icon name="pencil" className="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
+// Revisión previa al pago: qué le falta a cada docente por curso, seguimiento por correo y reporte para el área de pagos.
+export default function RevisionPagos({ servicio = servicioReal }) {
+  const [periodo, setPeriodo] = useState(() => periodoARevisar(hoyLima()))
+  const cargar = useCallback(async () => {
+    const datos = await servicio.revisionPagos(periodo.desde, periodo.hasta)
+    const salones = [...new Set(datos.cursos.filter((c) => c.tipo === 'salon').map((c) => c.grupo_id))]
+    // Si el temario de un salón no se puede leer, sus notas quedan «Check manually».
+    const temarios = await Promise.all(salones.map(async (id) => [id, await servicio.temarioSalon(id).catch(() => null)]))
+    return { ...datos, temarios: Object.fromEntries(temarios) }
+  }, [servicio, periodo])
+  const carga = useCarga(cargar, VACIO)
+  const [filtro, setFiltro] = useState('')
+  const [busqueda, setBusqueda] = useState('')
+  const [siguiendo, setSiguiendo] = useState(null) // docente_id
+  const [editando, setEditando] = useState(null)
+  const [falla, setFalla] = useState('')
+
+  const docentes = agruparRevision(carga.datos ?? VACIO, hoyLima(), carga.datos?.temarios)
+  const texto = busqueda.trim().toLowerCase()
+  const visibles = docentes.filter((d) => (!filtro || d.estado === filtro) && (!texto || d.docente.toLowerCase().includes(texto)))
+  const suma = (k) => docentes.reduce((a, d) => a + d[k], 0)
+  const seguido = docentes.find((d) => d.docente_id === siguiendo)
+
+  const imprimir = () => {
+    const ventana = window.open('', '_blank')
+    if (!ventana) return setFalla('Allow pop-ups to open the report.')
+    setFalla('')
+    ventana.document.write(reporteRevisionHtml(visibles, periodo))
+    ventana.document.close()
+    ventana.focus()
+    ventana.print()
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex h-10 items-center rounded-full border border-brand-200 bg-white">
+          <button type="button" onClick={() => setPeriodo(moverPeriodo(periodo, -1))} className="rounded-full p-2 text-slate-500 hover:text-brand-700" aria-label="Previous period">
+            <Icon name="back" className="h-4 w-4" />
+          </button>
+          <span className="min-w-44 px-2 text-center text-sm font-semibold text-slate-900">{etiquetaPeriodo(periodo)}</span>
+          <button type="button" onClick={() => setPeriodo(moverPeriodo(periodo, 1))} className="rounded-full p-2 text-slate-500 hover:text-brand-700" aria-label="Next period">
+            <Icon name="back" className="h-4 w-4 rotate-180" />
+          </button>
+        </div>
+        <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Search teacher…" aria-label="Search teacher" className="h-10 w-48 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink" />
+        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink" aria-label="Status">
+          <option value="">All statuses</option>
+          {Object.entries(ETIQUETA_ESTADO).map(([id, nombre]) => (
+            <option key={id} value={id}>{nombre} ({docentes.filter((d) => d.estado === id).length})</option>
+          ))}
+        </select>
+        <Button type="button" variant="secondary" onClick={carga.recargar}>Review again</Button>
+        <Button type="button" className="ml-auto" onClick={imprimir} disabled={!visibles.length}>
+          <Icon name="copy" className="h-4 w-4" /> Report for payments
+        </Button>
+      </div>
+      {falla && <p className="text-sm text-rose-700">{falla}</p>}
+
+      {carga.error ? (
+        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Could not load the review: {carga.error}</p>
+      ) : carga.cargando ? (
+        <p className="px-4 py-8 text-center text-sm text-slate-500">Loading…</p>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl bg-brand-700 p-4 text-white shadow-sm">
+              <p className="text-xs font-medium text-brand-100">To pay</p>
+              <p className="mt-1 text-3xl font-bold tabular-nums">{fmtSoles(suma('neto'))}</p>
+              <p className="mt-0.5 text-xs text-brand-100">{suma('descuento') > 0 ? `${fmtSoles(suma('descuento'))} in discounts` : 'No discounts applied'}</p>
+            </div>
+            <Card className="p-4">
+              <p className="text-xs font-medium text-slate-500">Ready to pay</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{docentes.filter((d) => d.estado === 'listo').length} of {docentes.length} teachers</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs font-medium text-slate-500">Pending items</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-peach-700">{suma('pendientes')}</p>
+              <p className="mt-0.5 text-xs text-slate-500">{docentes.filter((d) => d.estado === 'solicitar').length} teacher(s) not yet asked</p>
+            </Card>
+          </div>
+          {visibles.length === 0 ? (
+            <Card className="px-4 py-8 text-center text-sm text-slate-500">{docentes.length ? 'No teacher matches the filters.' : 'There are no classes in this period.'}</Card>
+          ) : (
+            visibles.map((d) => <Docente key={d.docente_id} d={d} onSeguimiento={setSiguiendo} onEditar={setEditando} />)
+          )}
+        </>
+      )}
+
+      {seguido && (
+        <Seguimiento
+          docente={seguido}
+          periodo={periodo}
+          onClose={() => setSiguiendo(null)}
+          onGuardar={async (solicitado, limite, nueva, pct) => {
+            await servicio.guardarRevisionPago(seguido.docente_id, periodo.desde, solicitado, limite, nueva, pct)
+            await carga.recargar()
+          }}
+        />
+      )}
+      {editando && (
+        <EditarCurso
+          curso={editando}
+          onClose={() => setEditando(null)}
+          onGuardar={async (obs, materiales) => {
+            await servicio.guardarRevisionCurso(editando.docente_id, periodo.desde, editando.grupo_id, obs, materiales)
+            await carga.recargar()
+          }}
+        />
+      )}
+    </div>
+  )
+}

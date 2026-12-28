@@ -3,6 +3,7 @@ import AgregarAdicional from '../components/docentes/AgregarAdicional'
 import MarcarDictadas from '../components/docentes/MarcarDictadas'
 import ReasignarClases from '../components/docentes/ReasignarClases'
 import RevisionAdicionales from '../components/docentes/RevisionAdicionales'
+import RevisionPagos from '../components/docentes/RevisionPagos'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
@@ -10,6 +11,7 @@ import Field, { inputClass } from '../components/ui/Field'
 import Icon from '../components/ui/Icon'
 import Modal from '../components/ui/Modal'
 import PageHeader from '../components/ui/PageHeader'
+import Tabs from '../components/ui/Tabs'
 import useCarga from '../hooks/useCarga'
 import { aInputLima, deInputLima, etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, sinTerminar, horaLima, moverPeriodo, periodoDe, porDocente, minutosPagados, montoClase, reportePagoHtml, resumenCsv, sePaga, totales } from '../lib/horasDocentes'
 import { formatFecha } from '../lib/salones'
@@ -635,6 +637,7 @@ function DetalleDocente({ periodo, docente, puedeEditar: puedeEditarBase, bloque
 // Horas de los docentes por periodo de pago (del 28 al 27). Se pagan las horas programadas de las clases en las que el docente marcó entrada.
 export default function HorasDocentes({ puedeEditar = false, docentes: listaDocentes = [], servicio = servicioReal }) {
   const [agregando, setAgregando] = useState(false)
+  const [pestana, setPestana] = useState('horas')
   const [periodo, setPeriodo] = useState(() => periodoDe(hoyLima()))
   const [abierto, setAbierto] = useState(null) // docente_id con el detalle abierto
   const cargar = useCallback(() => servicio.resumenHoras(periodo.desde, periodo.hasta), [servicio, periodo])
@@ -690,6 +693,16 @@ export default function HorasDocentes({ puedeEditar = false, docentes: listaDoce
       />
       {agregando && <AgregarAdicional docentes={listaDocentes} servicio={servicio} onClose={() => setAgregando(false)} onGuardado={() => Promise.all([adicionales.recargar(), resumen.recargar()])} />}
 
+      {puedeEditar && (
+        <div className="mb-4">
+          <Tabs tabs={[{ id: 'horas', label: 'Hours and payment', icon: 'clock' }, { id: 'revision', label: 'Payment review', icon: 'check' }]} activa={pestana} onCambiar={setPestana} etiqueta="Teacher hours views" />
+        </div>
+      )}
+
+      {pestana === 'revision' && puedeEditar ? (
+        <RevisionPagos servicio={servicio} />
+      ) : (
+        <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex h-10 items-center rounded-full border border-brand-200 bg-white">
           <button type="button" onClick={() => setPeriodo(moverPeriodo(periodo, -1))} className="rounded-full p-2 text-slate-500 hover:text-brand-700" aria-label="Previous period">
@@ -767,6 +780,8 @@ export default function HorasDocentes({ puedeEditar = false, docentes: listaDoce
         </>
       )}
       <EnlaceZoom puedeEditar={puedeEditar} servicio={servicio} />
+        </>
+      )}
       {pagando && (
         <PagarPeriodo
           docente={pagando}
