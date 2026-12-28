@@ -40,7 +40,7 @@ export const agregarHoraAdicionalAdmin = ({ docente, tipo, fecha, hora, minutos,
 export const asignarDocenteClases = (salonId, docenteId, hasta) => rpc('asignar_docente_clases', { p_salon: salonId, p_docente: docenteId, p_hasta: hasta })
 // Administración: revisión previa al pago (pendientes por docente y curso, observaciones, plazos y descuento).
 export const revisionPagos = (desde, hasta) => rpc('revision_pagos', { p_desde: desde, p_hasta: hasta })
-export const guardarRevisionCurso = (docenteId, desde, grupoId, observaciones, materiales) => rpc('guardar_revision_curso', { p_docente: docenteId, p_desde: desde, p_grupo: grupoId, p_observaciones: observaciones || null, p_materiales: materiales })
+export const guardarRevisionCurso = (docenteId, desde, grupoId, observaciones, materiales, notas) => rpc('guardar_revision_curso', { p_docente: docenteId, p_desde: desde, p_grupo: grupoId, p_observaciones: observaciones || null, p_materiales: materiales, p_notas: notas })
 export const guardarRevisionPago = (docenteId, desde, solicitado, limite, nueva, descuento) => rpc('guardar_revision_pago', { p_docente: docenteId, p_desde: desde, p_solicitado: solicitado, p_limite: limite, p_nueva: nueva, p_descuento: descuento })
 // Clases del salón con lo que toca en cada una (Course Advance con los cambios de administración).
 export async function temarioSalon(salonId) {

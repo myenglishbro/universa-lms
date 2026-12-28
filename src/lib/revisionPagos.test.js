@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agruparRevision, correoPendientes, periodoARevisar, notasDelCurso, reporteRevisionHtml, sustituciones } from './revisionPagos.js'
+import { agruparRevision, carita, correoPendientes, periodoARevisar, notasDelCurso, proyectosDelCurso, reporteRevisionHtml, sustituciones } from './revisionPagos.js'
 
 const curso = (extra = {}) => ({
-  docente_id: 'd1', docente: 'Ana', correo: null, grupo_id: 's1', curso: 'Kids A1', tipo: 'salon', monto: 100, minutos: 240,
+  docente_id: 'd1', docente: 'Ana', correo: null, grupo_id: 's1', curso: 'Kids A1', tipo: 'salon', monto: 100, minutos: 240, clases: 4,
   sin_video: [], sin_asistencia: [], sin_marca: [], sin_marca_paquete: 0, tardanzas: 0, minutos_tarde: 0, reemplazado: [], cubrio: [],
-  notas: null, sin_material: [], materiales_manual: null, observaciones: null, ...extra,
+  notas: null, materiales_manual: true, observaciones: null, ...extra,
 })
 const temario = [
   { fecha: '2026-12-02', titulo: 'Unit 07', lineas: ['Lesson A'] },
@@ -37,11 +37,11 @@ test('el descuento solo afecta a los cursos con pendientes', () => {
 
 test('estados: listo, por solicitar y en plazo', () => {
   assert.equal(agruparRevision(datos([curso()]))[0].estado, 'listo')
-  const falta = curso({ sin_material: ['2026-12-03'] })
+  const falta = curso({ materiales_manual: false })
   assert.equal(agruparRevision(datos([falta]))[0].estado, 'solicitar')
   const revision = { docente_id: 'd1', solicitado_at: 'x', fecha_limite: '2026-12-31' }
   assert.equal(agruparRevision(datos([falta], [revision]), '2026-12-31')[0].estado, 'esperando')
-  assert.equal(agruparRevision(datos([curso({ sin_material: ['2026-12-03'], materiales_manual: true })]))[0].estado, 'listo')
+  assert.equal(agruparRevision(datos([curso({ materiales_manual: true })]))[0].estado, 'listo')
 })
 
 test('el correo lista lo pendiente por curso y el reporte escapa el texto', () => {
@@ -62,5 +62,31 @@ test('las suplencias dicen quién apoyó y en qué fechas', () => {
 test('solo se piden las notas cuya clase pasó hace 3 días o más', () => {
   const { debidas, proxima } = notasDelCurso(notas, temario, '2026-12-28')
   assert.deepEqual(debidas, [{ nombre: 'Formative Unit 7', fecha: '2026-12-04', faltan: 3, borradores: 2 }])
+  assert.equal(notasDelCurso(notas, temario, '2026-12-28').total, 1)
   assert.deepEqual(proxima, { nombre: 'Formative Unit 8', fecha: '2026-12-27' })
+})
+
+test('los materiales se revisan a mano, con la fecha del proyecto', () => {
+  const clases = [{ fecha: '2026-12-10', titulo: '', lineas: ['PROJECT 3 (Units 07-09)'] }, { fecha: '2027-01-20', titulo: '', lineas: ['PROJECT 4 (Units 10-12)'] }]
+  assert.deepEqual(proyectosDelCurso(clases, '2026-12-28'), { actual: { numero: 3, fecha: '2026-12-10' }, siguiente: { numero: 4, fecha: '2027-01-20' } })
+  const [d] = agruparRevision(datos([curso({ materiales_manual: false })]), '2026-12-28', { s1: clases })
+  assert.deepEqual(d.cursos[0].pendientes, ['Upload the project materials (PPT or PDF) to Resources – Project 3, class of Dec 10'])
+})
+
+test('el porcentaje a la fecha cuenta clases, notas y materiales revisados', () => {
+  const [d] = agruparRevision(datos([curso({ sin_video: ['2026-12-03'], materiales_manual: false })]))
+  assert.deepEqual(d.avance, { total: 9, hechas: 7, porRevisar: 0 })
+  assert.deepEqual(carita(d.avance), { pct: 77, cara: '🙂', texto: '23% to go' })
+  assert.equal(carita(agruparRevision(datos([curso()]))[0].avance).pct, 100)
+  assert.equal(carita({ total: 0, hechas: 0 }), null)
+})
+
+test('lo que falta revisar nunca cuenta como cumplido', () => {
+  const sinRevisar = curso({ materiales_manual: null, notas: { alumnos: 5, evaluaciones: [] } })
+  const [d] = agruparRevision(datos([sinRevisar]))
+  assert.equal(d.estado, 'revisar')
+  assert.deepEqual(carita(d.avance), { pct: 80, cara: '🧐', texto: '20% to go · 2 to review' })
+  const [listo] = agruparRevision(datos([{ ...sinRevisar, materiales_manual: true, notas_manual: true }]))
+  assert.equal(listo.estado, 'listo')
+  assert.equal(carita(listo.avance).pct, 100)
 })

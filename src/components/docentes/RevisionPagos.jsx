@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import useCarga from '../../hooks/useCarga'
 import { etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, moverPeriodo } from '../../lib/horasDocentes'
-import { agruparRevision, controles, correoPendientes, detalleNota, ETIQUETA_ESTADO, fechaCorta, notasDocente, periodoARevisar, reporteRevisionHtml, sumarDias, sustituciones } from '../../lib/revisionPagos'
+import { agruparRevision, carita, controles, correoPendientes, detalleNota, ETIQUETA_ESTADO, fechaCorta, nombreProyecto, notasCalculables, notasDocente, periodoARevisar, reporteRevisionHtml, sumarDias, sustituciones } from '../../lib/revisionPagos'
 import * as servicioReal from '../../services/horas'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -10,15 +10,23 @@ import Field, { inputClass } from '../ui/Field'
 import Icon from '../ui/Icon'
 import Modal from '../ui/Modal'
 
-const COLOR_ESTADO = { listo: 'brand', solicitar: 'peach', esperando: 'slate', vencido: 'rose' }
+const COLOR_ESTADO = { listo: 'brand', revisar: 'peach', solicitar: 'peach', esperando: 'slate', vencido: 'rose' }
 const VACIO = { cursos: [], revisiones: [], faltas: [] }
 
 function Control({ k, children }) {
-  if (k.estado === 'na') return <span className={k.texto === '—' ? 'text-slate-300' : 'text-xs text-slate-500'}>{k.texto}</span>
+  if (k.estado === 'na') {
+    return (
+      <>
+        <span className={k.texto === '—' ? 'text-slate-300' : 'text-xs text-slate-500'}>{k.texto}</span>
+        {children}
+      </>
+    )
+  }
   const ok = k.estado === 'ok'
+  const color = ok ? 'bg-emerald-50 text-emerald-700' : k.estado === 'revisar' ? 'bg-brand-100 text-brand-700' : 'bg-peach-100 text-peach-700'
   return (
     <>
-      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-peach-100 text-peach-700'}`}>
+      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>
         {ok && <Icon name="check" className="h-3 w-3" />}
         {k.texto}
       </span>
@@ -28,17 +36,39 @@ function Control({ k, children }) {
   )
 }
 
+// Carita con el porcentaje cumplido a la fecha.
+function Avance({ avance, grande = false }) {
+  const a = carita(avance)
+  if (!a) return null
+  const color = a.pct === 100 ? 'bg-emerald-500' : a.pct >= 75 ? 'bg-brand-500' : a.pct >= 50 ? 'bg-peach-500' : 'bg-rose-500'
+  return (
+    <span className="flex items-center gap-2" title={`${avance.hechas} of ${avance.total} items done to date`}>
+      <span className={grande ? 'text-3xl' : 'text-lg'} aria-hidden="true">{a.cara}</span>
+      <span>
+        <span className="block whitespace-nowrap text-xs font-semibold tabular-nums text-slate-700">
+          {a.pct}% <span className="font-normal text-slate-500">· {a.texto}</span>
+        </span>
+        <span className={`mt-0.5 block h-1.5 overflow-hidden rounded-full bg-slate-100 ${grande ? 'w-36' : 'w-24'}`}>
+          <span className={`block h-full ${color}`} style={{ width: `${a.pct}%` }} />
+        </span>
+      </span>
+    </span>
+  )
+}
+
 // Observaciones y estado de los materiales de un curso.
 function EditarCurso({ curso, onClose, onGuardar }) {
   const [obs, setObs] = useState(curso.observaciones ?? '')
   const [materiales, setMateriales] = useState(curso.materiales_manual == null ? '' : String(curso.materiales_manual))
+  const [notas, setNotas] = useState(curso.notas_manual == null ? '' : String(curso.notas_manual))
   const [guardando, setGuardando] = useState(false)
   const [falla, setFalla] = useState('')
+  const aValor = (v) => (v === '' ? null : v === 'true')
   const guardar = async () => {
     setGuardando(true)
     setFalla('')
     try {
-      await onGuardar(obs, materiales === '' ? null : materiales === 'true')
+      await onGuardar(obs, aValor(materiales), aValor(notas))
       onClose()
     } catch (e) {
       setFalla(e.message)
@@ -50,11 +80,24 @@ function EditarCurso({ curso, onClose, onGuardar }) {
       <div className="space-y-4">
         {curso.tipo === 'salon' && (
           <label className="block text-sm font-medium text-slate-700">
-            Materials
+            Project materials (PPT or PDF in Resources)
             <select value={materiales} onChange={(e) => setMateriales(e.target.value)} className={`${inputClass} mt-1 w-full`}>
-              <option value="">Automatic ({curso.sin_material.length} class(es) without material)</option>
+              <option value="">Not reviewed yet</option>
               <option value="true">Complete</option>
-              <option value="false">Pending</option>
+              <option value="false">Pending (include in the email)</option>
+            </select>
+            {[curso.proyectos.actual, curso.proyectos.siguiente].filter(Boolean).map((x) => (
+              <span key={x.numero} className="mt-1 block text-xs font-normal text-slate-500">Estimated date of {nombreProyecto(x)}</span>
+            ))}
+          </label>
+        )}
+        {curso.tipo === 'salon' && curso.notas && !notasCalculables(curso) && (
+          <label className="block text-sm font-medium text-slate-700">
+            Grades (they cannot be checked automatically for this course)
+            <select value={notas} onChange={(e) => setNotas(e.target.value)} className={`${inputClass} mt-1 w-full`}>
+              <option value="">Not reviewed yet</option>
+              <option value="true">Complete</option>
+              <option value="false">Pending (include in the email)</option>
             </select>
           </label>
         )}
@@ -148,6 +191,7 @@ function Seguimiento({ docente, periodo, onClose, onGuardar }) {
 }
 
 function Docente({ d, onSeguimiento, onEditar }) {
+  const porRevisar = d.cursos.find((c) => c.avance.porRevisar)
   return (
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -159,13 +203,14 @@ function Docente({ d, onSeguimiento, onEditar }) {
           </p>
           {d.faltas.length > 0 && <p className="mt-0.5 text-xs text-rose-700">Absences: {d.faltas.map((f) => `${fechaCorta(f.fecha)} ${f.nombre}`).join('; ')}</p>}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
+          <Avance avance={d.avance} grande />
           <p className="text-right">
             <span className="block text-lg font-bold tabular-nums text-brand-700">{fmtSoles(d.neto)}</span>
             {d.descuento > 0 && <span className="block text-xs tabular-nums text-rose-700">− {fmtSoles(d.descuento)} discount</span>}
           </p>
-          <Button type="button" variant={d.estado === 'solicitar' || d.estado === 'vencido' ? 'primary' : 'secondary'} onClick={() => onSeguimiento(d.docente_id)}>
-            {d.estado === 'solicitar' ? 'Request by email' : 'Follow up'}
+          <Button type="button" variant={d.estado === 'solicitar' || d.estado === 'vencido' || d.estado === 'revisar' ? 'primary' : 'secondary'} onClick={() => (d.estado === 'revisar' ? onEditar(porRevisar) : onSeguimiento(d.docente_id))}>
+            {d.estado === 'solicitar' ? 'Request by email' : d.estado === 'revisar' ? 'Review' : 'Follow up'}
           </Button>
         </div>
       </header>
@@ -193,6 +238,7 @@ function Docente({ d, onSeguimiento, onEditar }) {
                   <td className="px-4 py-2">
                     <span className="font-medium text-slate-900">{c.curso}</span>
                     <span className="block text-xs text-slate-500">{fmtMinutos(c.minutos)}</span>
+                    <span className="mt-1 block"><Avance avance={c.avance} /></span>
                   </td>
                   <td className="px-2 py-2"><Control k={k.video} /></td>
                   <td className="px-2 py-2">
@@ -200,7 +246,12 @@ function Docente({ d, onSeguimiento, onEditar }) {
                     {c.notas_debidas.map((n) => <span key={n.nombre} className="mt-1 block max-w-48 text-xs text-slate-600">{n.nombre}: {detalleNota(n)}</span>)}
                     {c.proxima && <span className="mt-1 block max-w-48 text-xs text-slate-400">Next: {c.proxima.nombre}, {fechaCorta(c.proxima.fecha)}</span>}
                   </td>
-                  <td className="px-2 py-2"><Control k={k.materiales} /></td>
+                  <td className="px-2 py-2">
+                    <Control k={k.materiales}>
+                      {c.proyectos.actual && <span className="mt-1 block whitespace-nowrap text-xs text-slate-600">{nombreProyecto(c.proyectos.actual)}</span>}
+                      {c.proyectos.siguiente && <span className="mt-1 block whitespace-nowrap text-xs text-slate-400">Next: {nombreProyecto(c.proyectos.siguiente)}</span>}
+                    </Control>
+                  </td>
                   <td className="px-2 py-2"><Control k={k.asistencia} /></td>
                   <td className="max-w-56 px-2 py-2 text-xs text-slate-600">
                     {sustituciones(c).map((s) => <span key={s} className="block font-medium text-brand-700">{s}</span>)}
@@ -334,8 +385,8 @@ export default function RevisionPagos({ servicio = servicioReal }) {
         <EditarCurso
           curso={editando}
           onClose={() => setEditando(null)}
-          onGuardar={async (obs, materiales) => {
-            await servicio.guardarRevisionCurso(editando.docente_id, periodo.desde, editando.grupo_id, obs, materiales)
+          onGuardar={async (obs, materiales, notas) => {
+            await servicio.guardarRevisionCurso(editando.docente_id, periodo.desde, editando.grupo_id, obs, materiales, notas)
             await carga.recargar()
           }}
         />

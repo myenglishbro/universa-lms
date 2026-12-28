@@ -1,7 +1,7 @@
 -- UNIVERSA · Revisión previa al pago de docentes (solo administración).
 --
 --  * Una fila por docente y curso del periodo (28 al 27): monto de horas_resumen() y lo que falta: grabaciones, asistencia,
---    notas (evaluaciones por registrar o publicar), materiales, marcas de entrada, tardanzas y suplencias.
+--    notas (evaluaciones por registrar o publicar), marcas de entrada, tardanzas y suplencias.
 --  * Se guarda solo lo que administración decide: observaciones, materiales completos o no, fecha límite pedida, nueva fecha y descuento.
 --  * Lo pendiente se calcula en vivo: la segunda revisión es volver a abrir la pantalla.
 --
@@ -24,9 +24,13 @@ create table if not exists public.revision_pago_curso (
   desde date not null,
   grupo_id uuid not null, -- salón, paquete o tipo de hora adicional (el salon_id de horas_resumen)
   observaciones text check (length(observaciones) <= 600),
-  materiales boolean,     -- null = automático (cada clase tiene su material)
+  materiales boolean,     -- materiales del proyecto, revisados a mano; null = sin revisar
   primary key (docente_id, desde, grupo_id)
 );
+
+-- Notas revisadas a mano, para los salones donde no se pueden calcular (sin temario o sin evaluaciones); null = sin revisar.
+alter table public.revision_pago_curso add column if not exists notas boolean;
+drop function if exists public.guardar_revision_curso(uuid, date, uuid, text, boolean);
 
 alter table public.revision_pago enable row level security;
 alter table public.revision_pago_curso enable row level security;
@@ -48,8 +52,6 @@ begin
                exists (select 1 from public.curso_lecciones l where l.sesion_id = s.id and l.tipo = 'grabacion') as video,
                (s.estado = 'realizada' and exists (select 1 from public.clase_registros c where c.sesion_id = s.id)) as registro,
                (m.sesion_id is not null or (s.estado = 'realizada' and s.fecha < v_corte)) as marca,
-               exists (select 1 from public.curso_lecciones l where l.salon_id = s.salon_id and l.tipo <> 'grabacion' and not l.oculta
-                         and (l.sesion_id = s.id or (l.created_at at time zone 'America/Lima')::date between s.fecha - 2 and s.fecha + 1)) as material,
                greatest(0, extract(epoch from (((m.entrada at time zone 'America/Lima')::time) - s.hora_inicio)) / 60)::integer as tarde
           from public.salon_sesiones s
           join public.salones sa on sa.id = s.salon_id
@@ -61,7 +63,6 @@ begin
                coalesce(jsonb_agg(fecha order by fecha) filter (where not video), '[]'::jsonb) as sin_video,
                coalesce(jsonb_agg(fecha order by fecha) filter (where not registro), '[]'::jsonb) as sin_asistencia,
                coalesce(jsonb_agg(fecha order by fecha) filter (where not marca), '[]'::jsonb) as sin_marca,
-               coalesce(jsonb_agg(fecha order by fecha) filter (where not material), '[]'::jsonb) as sin_material,
                count(*) filter (where tarde > 0) as tardanzas,
                coalesce(sum(tarde), 0) as minutos_tarde
           from clases group by docente_id, salon_id
@@ -101,8 +102,7 @@ begin
                      join public.eval_evaluaciones ev on ev.modulo_id = m.id
                      join public.eval_componentes cp on cp.id = ev.componente_id
                     where m.salon_id = h.salon_id), '[]'::jsonb)) end, -- las notas son del titular
-               'sin_material', coalesce(e.sin_material, '[]'::jsonb),
-               'materiales_manual', c.materiales, 'observaciones', c.observaciones)
+               'materiales_manual', c.materiales, 'notas_manual', c.notas, 'observaciones', c.observaciones)
              order by h.docente, h.salon), '[]'::jsonb)
         from public.horas_resumen(p_desde, p_hasta) h
         join public.docentes d on d.id = h.docente_id
@@ -117,13 +117,13 @@ begin
                   and (t.categoria = 'inasistencia' or t.id like 'cancela%')));
 end $$;
 
-create or replace function public.guardar_revision_curso(p_docente uuid, p_desde date, p_grupo uuid, p_observaciones text, p_materiales boolean) returns void
+create or replace function public.guardar_revision_curso(p_docente uuid, p_desde date, p_grupo uuid, p_observaciones text, p_materiales boolean, p_notas boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not (select public.es_admin()) then raise exception 'Solo administración revisa los pagos' using errcode = '42501'; end if;
-  insert into public.revision_pago_curso (docente_id, desde, grupo_id, observaciones, materiales)
-  values (p_docente, p_desde, p_grupo, nullif(btrim(coalesce(p_observaciones, '')), ''), p_materiales)
-  on conflict (docente_id, desde, grupo_id) do update set observaciones = excluded.observaciones, materiales = excluded.materiales;
+  insert into public.revision_pago_curso (docente_id, desde, grupo_id, observaciones, materiales, notas)
+  values (p_docente, p_desde, p_grupo, nullif(btrim(coalesce(p_observaciones, '')), ''), p_materiales, p_notas)
+  on conflict (docente_id, desde, grupo_id) do update set observaciones = excluded.observaciones, materiales = excluded.materiales, notas = excluded.notas;
 end $$;
 
 -- p_solicitado true = se pidió al docente (conserva la primera fecha de envío).
@@ -139,9 +139,9 @@ begin
          fecha_limite = excluded.fecha_limite, fecha_nueva = excluded.fecha_nueva, descuento_pct = excluded.descuento_pct;
 end $$;
 
-revoke execute on function public.revision_pagos(date, date), public.guardar_revision_curso(uuid, date, uuid, text, boolean),
+revoke execute on function public.revision_pagos(date, date), public.guardar_revision_curso(uuid, date, uuid, text, boolean, boolean),
   public.guardar_revision_pago(uuid, date, boolean, date, date, numeric) from public, anon;
-grant execute on function public.revision_pagos(date, date), public.guardar_revision_curso(uuid, date, uuid, text, boolean),
+grant execute on function public.revision_pagos(date, date), public.guardar_revision_curso(uuid, date, uuid, text, boolean, boolean),
   public.guardar_revision_pago(uuid, date, boolean, date, date, numeric) to authenticated;
 
 commit;
