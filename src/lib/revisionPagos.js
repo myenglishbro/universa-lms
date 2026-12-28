@@ -293,8 +293,9 @@ export function reporteRevisionHtml(docentes, periodo, hoy = hoyLima()) {
         .join('')
       const a = carita(d.avance)
       const faltas = d.faltas.length ? `<p class="falta">Absences / cancellations: ${esc(d.faltas.map((f) => `${fechaCorta(f.fecha)} ${f.nombre}`).join('; '))}</p>` : ''
+      const comentario = d.revision?.comentario ? `<p class="comentario"><b>Comment:</b> ${esc(d.revision.comentario)}</p>` : ''
       const plazo = d.estado === 'listo' || d.estado === 'revisar' ? '' : d.limite ? ` · due ${fechaCorta(d.limite)}` : ''
-      return `<section><header><h3>${a ? `${a.cara} ` : ''}${esc(d.docente)}${a ? ` · ${a.pct}%` : ''}</h3><p>${esc(ETIQUETA_ESTADO[d.estado] + plazo)}</p></header>${faltas}
+      return `<section><header><h3>${a ? `${a.cara} ` : ''}${esc(d.docente)}${a ? ` · ${a.pct}%` : ''}</h3><p>${esc(ETIQUETA_ESTADO[d.estado] + plazo)}</p></header>${comentario}${faltas}
 <table><thead><tr><th>Course</th><th>Videos</th><th>Grades</th><th>Materials</th><th>Attendance</th><th>Substitution</th><th>Observations</th><th class="r">Amount</th></tr></thead><tbody>${filas}</tbody>
 <tfoot><tr><td colspan="7">Total to pay${d.descuento ? ` (discount ${esc(fmtSoles(d.descuento))})` : ''}</td><td class="r">${esc(fmtSoles(d.neto))}</td></tr></tfoot></table></section>`
     })
@@ -306,7 +307,7 @@ body{font-family:system-ui,"Segoe UI",Arial,sans-serif;color:#1e1b2e;margin:0 au
 .top{background:#410099;color:#fff;border-radius:14px;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .marca{font-size:11px;font-weight:700;letter-spacing:.18em;color:#cbb5ee}h1{font-size:20px;margin:4px 0 0}.top p{margin:0;color:#e6dcf7}.der{text-align:right}.der strong{font-size:26px;color:#fff;display:block}
 section{border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin-top:12px}section header{display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:8px 10px}
-h3{font-size:13.5px;margin:0}header p{margin:0;font-weight:600;color:#410099}.falta{margin:0;padding:6px 10px;color:#b45309}
+h3{font-size:13.5px;margin:0}header p{margin:0;font-weight:600;color:#410099}.comentario{margin:0;padding:6px 10px;white-space:pre-wrap;background:#f4effc}.falta{margin:0;padding:6px 10px;color:#b45309}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;border-top:1px solid #eef1f6;text-align:left;vertical-align:top}
 th{font-size:10px;color:#64748b;text-transform:uppercase}.r{text-align:right;white-space:nowrap}small{display:block;color:#64748b;font-size:10.5px}
 td.ok{color:#047857;font-weight:700}td.pendiente{color:#b45309;font-weight:700;background:#fff7ed}td.na{color:#94a3b8}td.revisar{color:#410099;font-weight:700}tfoot td{font-weight:700;background:#f4effc}

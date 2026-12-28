@@ -47,3 +47,4 @@ export async function temarioSalon(salonId) {
   const [p, cambios, sesiones] = await Promise.all([parametrosCourseAdvance(salonId), cambiosCourseAdvance(salonId), sesionesCourseAdvance(salonId)])
   return p ? temarioDeSalon(aplicarCambios(courseAdvanceDeSalon(p), cambios), sesiones) : null
 }
+export const guardarComentarioPago = (docenteId, desde, comentario) => rpc('guardar_revision_comentario', { p_docente: docenteId, p_desde: desde, p_comentario: comentario || null })

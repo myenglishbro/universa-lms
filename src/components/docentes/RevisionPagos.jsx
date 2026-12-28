@@ -190,7 +190,47 @@ function Seguimiento({ docente, periodo, onClose, onGuardar }) {
   )
 }
 
-function Docente({ d, onSeguimiento, onEditar }) {
+// Comentario general del docente: sale en el reporte para pagos (no en el correo).
+function Comentario({ d, onGuardar }) {
+  const guardado = d.revision?.comentario ?? ''
+  const [texto, setTexto] = useState(null) // null = sin editar
+  const [guardando, setGuardando] = useState(false)
+  const [falla, setFalla] = useState('')
+  const guardar = async () => {
+    setGuardando(true)
+    setFalla('')
+    try {
+      await onGuardar(texto.trim())
+      setTexto(null)
+    } catch (e) {
+      setFalla(e.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+  if (texto === null) {
+    return (
+      <div className="flex flex-wrap items-start gap-2 border-t border-slate-100 px-4 py-2 text-sm">
+        {guardado && <p className="min-w-0 flex-1 whitespace-pre-wrap text-slate-700"><span className="font-semibold">Comment:</span> {guardado}</p>}
+        <button type="button" onClick={() => setTexto(guardado)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
+          <Icon name="pencil" className="h-3.5 w-3.5" /> {guardado ? 'Edit' : 'Add comment to the report'}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-2 border-t border-slate-100 px-4 py-3">
+      <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} maxLength={1000} autoFocus aria-label={`Comment about ${d.docente}`} placeholder="E.g. Payment agreed after uploading the recordings on Dec 30" className={`${inputClass} h-auto w-full py-2`} />
+      {falla && <p role="alert" className="text-sm text-rose-700">{falla}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={() => setTexto(null)}>Cancel</Button>
+        <Button type="button" onClick={guardar} disabled={guardando}>{guardando ? 'Saving…' : 'Save comment'}</Button>
+      </div>
+    </div>
+  )
+}
+
+function Docente({ d, onSeguimiento, onEditar, onComentar }) {
   const porRevisar = d.cursos.find((c) => c.avance.porRevisar)
   return (
     <Card className="overflow-hidden">
@@ -214,6 +254,7 @@ function Docente({ d, onSeguimiento, onEditar }) {
           </Button>
         </div>
       </header>
+      <Comentario d={d} onGuardar={onComentar} />
       <div className="overflow-x-auto border-t border-slate-100">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="text-left text-xs uppercase text-slate-500">
@@ -365,7 +406,16 @@ export default function RevisionPagos({ servicio = servicioReal }) {
           {visibles.length === 0 ? (
             <Card className="px-4 py-8 text-center text-sm text-slate-500">{docentes.length ? 'No teacher matches the filters.' : 'There are no classes in this period.'}</Card>
           ) : (
-            visibles.map((d) => <Docente key={d.docente_id} d={d} onSeguimiento={setSiguiendo} onEditar={setEditando} />)
+            visibles.map((d) => <Docente
+                key={`${periodo.desde}-${d.docente_id}`}
+                d={d}
+                onSeguimiento={setSiguiendo}
+                onEditar={setEditando}
+                onComentar={async (texto) => {
+                  await servicio.guardarComentarioPago(d.docente_id, periodo.desde, texto)
+                  await carga.recargar()
+                }}
+              />)
           )}
         </>
       )}

@@ -105,3 +105,8 @@ test('la participación se pide por clase sin registrar y se publica al cerrar e
   assert.deepEqual(pedir({ sin_participacion: ['2026-12-16'] }), ['not recorded on Dec 16'])
   assert.deepEqual(pedir({ fin_modulo: '2026-12-16' }), ['2 to publish'])
 })
+
+test('el comentario del docente sale en el reporte, escapado', () => {
+  const docentes = agruparRevision(datos([curso()], [{ docente_id: 'd1', comentario: 'Pay <now>' }]))
+  assert.match(reporteRevisionHtml(docentes, { desde: '2026-11-28', hasta: '2026-12-27' }), /Comment:<\/b> Pay &lt;now&gt;/)
+})
