@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import GrillaDisponibilidad from '../components/disponibilidad/GrillaDisponibilidad'
+import GuiaVideo from '../components/postulantes/GuiaVideo'
 import Button from '../components/ui/Button'
-import Card from '../components/ui/Card'
 import Field from '../components/ui/Field'
 import Icon from '../components/ui/Icon'
 import useCarga from '../hooks/useCarga'
@@ -11,6 +11,7 @@ import { NIVELES_INGLES } from '../lib/postulantes'
 import * as servicioReal from '../services/postulantes'
 
 const PASOS = ['About you', 'Experience', 'Class & hours']
+const ICONOS = ['user', 'book', 'play']
 const MAX = 5 * 1024 * 1024
 
 // Las fotos del celular pesan mucho: se reducen a 800 px antes de subirlas.
@@ -27,12 +28,14 @@ async function achicar(archivo) {
 
 export function Marco({ titulo, texto, children }) {
   return (
-    <main className="min-h-dvh bg-brand-50/60 px-3 py-6 sm:py-10">
-      <div className="mx-auto w-full max-w-2xl">
-        <img src="/landing/logo-morado.png" alt="Universa" width="800" height="172" className="mb-5 h-9 w-auto" />
-        <h1 className="text-2xl font-bold tracking-tight text-brand-700 sm:text-3xl">{titulo}</h1>
-        {texto && <p className="mt-1 text-sm text-slate-500">{texto}</p>}
-        <Card className="mt-5 p-4 sm:p-6">{children}</Card>
+    <main className="relative min-h-dvh overflow-hidden bg-brand-50 px-3 py-8 sm:py-12">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-24 h-96 w-96 rounded-full bg-[#8b5cf6]/30 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-28 top-1/3 h-96 w-96 rounded-full bg-[#f6c083]/45 blur-3xl" />
+      <div className="relative mx-auto w-full max-w-2xl">
+        <img src="/landing/logo-morado.png" alt="Universa" width="800" height="172" className="mb-6 h-9 w-auto" />
+        <h1 className="text-3xl font-extrabold tracking-tight text-[#2b1070] sm:text-4xl">{titulo}</h1>
+        {texto && <p className="mt-2 text-sm text-slate-600">{texto}</p>}
+        <div className="mt-6 rounded-3xl border border-white bg-white/75 p-5 shadow-[0_10px_40px_rgba(69,28,156,0.1)] backdrop-blur-xl sm:p-8">{children}</div>
       </div>
     </main>
   )
@@ -135,6 +138,16 @@ function Formulario({ servicio, previo = null, enlacePersonal = '' }) {
 
   return (
     <Marco titulo={previo ? 'Complete your profile' : 'Your application'} texto={`Step ${paso + 1} of 3 · ${PASOS[paso]}`}>
+      <ol className="mb-7 grid grid-cols-3 gap-2">
+        {PASOS.map((t, i) => (
+          <li key={t} aria-current={i === paso ? 'step' : undefined} className={`flex flex-col items-center gap-2 border-b-4 pb-3 text-center text-xs font-semibold ${i <= paso ? 'border-brand-600 text-brand-800' : 'border-brand-100 text-slate-400'}`}>
+            <span className={`flex h-10 w-10 items-center justify-center rounded-full ${i === paso ? 'bg-[#f6c083] text-[#2b1070]' : i < paso ? 'bg-brand-600 text-white' : 'bg-slate-100'}`}>
+              <Icon name={i < paso ? 'check' : ICONOS[i]} className="h-5 w-5" />
+            </span>
+            {t}
+          </li>
+        ))}
+      </ol>
       <form onSubmit={enviar} className="grid gap-4 sm:grid-cols-2">
         {paso === 0 && (
           <>
@@ -170,7 +183,11 @@ function Formulario({ servicio, previo = null, enlacePersonal = '' }) {
         )}
         {paso === 2 && (
           <>
-            <Field label="Link to your demo class video" type="url" required={!previo?.demo_url} placeholder="https://drive.google.com/…" hint="Google Drive or YouTube. Make sure anyone with the link can watch it." {...campo('demo_url')} className="sm:col-span-2" />
+            <section className="rounded-2xl bg-brand-50/60 p-4 sm:col-span-2">
+              <h2 className="mb-3 text-base font-bold text-brand-800">Before you paste your link</h2>
+              <GuiaVideo compacta />
+            </section>
+            <Field label="Link to your application video (introduction + demo class)" type="url" required={!previo?.demo_url} placeholder="https://drive.google.com/…" hint="Google Drive or YouTube. Make sure anyone with the link can watch it." {...campo('demo_url')} className="sm:col-span-2" />
             <div className="sm:col-span-2">
               <span className="mb-2 block text-sm font-medium text-slate-700">When are you free to teach? (Peru time)</span>
               <GrillaDisponibilidad value={horas} onChange={setHoras} />
