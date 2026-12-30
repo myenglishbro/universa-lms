@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import useCarga from '../../hooks/useCarga'
 import { etiquetaPeriodo, fmtMinutos, fmtSoles, hoyLima, moverPeriodo } from '../../lib/horasDocentes'
 import { agruparRevision, carita, controles, correoPendientes, detalleNota, ETIQUETA_ESTADO, fechaCorta, nombreProyecto, notasCalculables, notasDocente, periodoARevisar, reporteRevisionHtml, sumarDias, sustituciones } from '../../lib/revisionPagos'
+import { construirExcelRevision, nombreExcelRevision } from '../../lib/revisionPagosExcel'
 import * as servicioReal from '../../services/horas'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -338,6 +339,7 @@ export default function RevisionPagos({ servicio = servicioReal }) {
   const [siguiendo, setSiguiendo] = useState(null) // docente_id
   const [editando, setEditando] = useState(null)
   const [falla, setFalla] = useState('')
+  const [exportando, setExportando] = useState(false)
 
   const docentes = agruparRevision(carga.datos ?? VACIO, hoyLima(), carga.datos?.temarios)
   const texto = busqueda.trim().toLowerCase()
@@ -353,6 +355,24 @@ export default function RevisionPagos({ servicio = servicioReal }) {
     ventana.document.close()
     ventana.focus()
     ventana.print()
+  }
+
+  // Excel con los mismos docentes que se ven (respeta búsqueda y estado), igual que el reporte para imprimir.
+  const descargarExcel = async () => {
+    setExportando(true)
+    setFalla('')
+    try {
+      const url = URL.createObjectURL(await construirExcelRevision(visibles, periodo))
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = nombreExcelRevision(periodo)
+      enlace.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (e) {
+      setFalla(`Could not create the Excel file: ${e.message}`)
+    } finally {
+      setExportando(false)
+    }
   }
 
   return (
@@ -376,7 +396,10 @@ export default function RevisionPagos({ servicio = servicioReal }) {
         </select>
         <Button type="button" variant="secondary" onClick={carga.recargar}>Review again</Button>
         <Button type="button" className="ml-auto" onClick={imprimir} disabled={!visibles.length}>
-          <Icon name="copy" className="h-4 w-4" /> Report for payments
+          <Icon name="copy" className="h-4 w-4" /> Report for payments (PDF)
+        </Button>
+        <Button type="button" variant="secondary" onClick={descargarExcel} disabled={exportando || carga.cargando || !visibles.length}>
+          <Icon name="doc" className="h-4 w-4" /> {exportando ? 'Preparing…' : 'Excel for payments'}
         </Button>
       </div>
       {falla && <p className="text-sm text-rose-700">{falla}</p>}
