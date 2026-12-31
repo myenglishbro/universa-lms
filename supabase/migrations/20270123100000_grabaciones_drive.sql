@@ -1,0 +1,79 @@
+-- Grabaciones subidas a Google Drive desde «New lesson», y la regla: toda grabación nueva va ligada a una clase.
+-- APLICAR JUNTO con la web: la versión anterior del formulario dejaba publicar grabaciones sin clase.
+
+-- Carpetas creadas en Drive por la plataforma: 'raiz' (Grabaciones) y una por salón (clave = id del salón).
+create table public.drive_carpetas (
+  clave text primary key,
+  carpeta_id text not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.grabacion_subidas (
+  id uuid primary key default gen_random_uuid(),
+  salon_id uuid not null references public.salones (id) on delete cascade,
+  sesion_id uuid references public.salon_sesiones (id) on delete set null,
+  carpeta_id text not null,
+  nombre text not null,
+  bytes bigint not null check (bytes > 0),
+  archivo_id text,
+  estado text not null default 'subiendo' check (estado in ('subiendo', 'completa')),
+  creado_por uuid not null,
+  created_at timestamptz not null default now(),
+  completada_at timestamptz
+);
+
+-- Solo la función `grabaciones` (llave de servicio) lee y escribe aquí.
+alter table public.drive_carpetas enable row level security;
+alter table public.grabacion_subidas enable row level security;
+revoke all on public.drive_carpetas, public.grabacion_subidas from anon, authenticated;
+grant all on public.drive_carpetas, public.grabacion_subidas to service_role;
+
+create or replace function public.guardar_leccion(p_id uuid, p_seccion uuid, p_datos jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_l public.curso_lecciones;
+  v_sec public.curso_secciones;
+  v_titulo text := btrim(coalesce(p_datos->>'titulo', ''));
+  v_desc text := nullif(btrim(coalesce(p_datos->>'descripcion', '')), '');
+  v_tipo text := coalesce(nullif(p_datos->>'tipo', ''), 'video');
+  v_url text := btrim(coalesce(p_datos->>'url', ''));
+  v_sesion uuid := nullif(p_datos->>'sesion_id', '')::uuid;
+  v_prov text;
+  v_id uuid;
+begin
+  if p_id is not null then
+    select * into v_l from public.curso_lecciones where id = p_id;
+    if not found then raise exception 'La lección no existe'; end if;
+    p_seccion := coalesce(p_seccion, v_l.seccion_id);
+    if not (p_datos ? 'sesion_id') then v_sesion := v_l.sesion_id; end if; -- si no se envía, se conserva la sesión vinculada
+  end if;
+  select * into v_sec from public.curso_secciones where id = p_seccion for update;
+  if not found then raise exception 'La sección no existe'; end if;
+  if not public.puede_gestionar_curso(v_sec.salon_id) then raise exception 'No tienes permisos para administrar este curso' using errcode = '42501'; end if;
+  if p_id is not null and v_l.salon_id <> v_sec.salon_id then raise exception 'No se puede mover una lección a otro salón'; end if;
+  if v_titulo = '' then raise exception 'El título es obligatorio'; end if;
+  if length(v_titulo) > 200 then raise exception 'El título es demasiado largo (máximo 200 caracteres)'; end if;
+  if length(coalesce(v_desc, '')) > 2000 then raise exception 'La descripción es demasiado larga (máximo 2000 caracteres)'; end if;
+  v_prov := public.curso_proveedor(v_url, v_tipo);
+  if v_sesion is not null and not exists (select 1 from public.salon_sesiones where id = v_sesion and salon_id = v_sec.salon_id) then
+    raise exception 'La sesión elegida no pertenece a este salón';
+  end if;
+  -- Las grabaciones antiguas sin clase se pueden seguir editando tal como están.
+  if v_tipo = 'grabacion' and v_sesion is null and (p_id is null or v_l.tipo <> 'grabacion' or v_l.sesion_id is not null) then
+    raise exception 'Elige la clase del calendario a la que pertenece la grabación';
+  end if;
+
+  if p_id is null then
+    insert into public.curso_lecciones (seccion_id, salon_id, titulo, descripcion, tipo, proveedor, url, orden, sesion_id, creado_por)
+    values (p_seccion, v_sec.salon_id, v_titulo, v_desc, v_tipo, v_prov, v_url,
+            coalesce((select max(orden) from public.curso_lecciones where seccion_id = p_seccion), 0) + 1, v_sesion, (select auth.uid()))
+    returning id into v_id;
+  else
+    update public.curso_lecciones set seccion_id = p_seccion, titulo = v_titulo, descripcion = v_desc, tipo = v_tipo, proveedor = v_prov, url = v_url,
+           sesion_id = v_sesion,
+           orden = case when seccion_id = p_seccion then orden
+                        else coalesce((select max(orden) from public.curso_lecciones where seccion_id = p_seccion), 0) + 1 end
+     where id = p_id returning id into v_id;
+  end if;
+  return v_id;
+end $$;
