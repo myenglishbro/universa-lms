@@ -1,14 +1,15 @@
 -- Grabaciones subidas a Google Drive desde «New lesson». Un video subido así va ligado a una clase del calendario;
 -- los enlaces pegados a mano funcionan como siempre.
+-- Se puede repetir: también actualiza una base que ya tenga la primera versión de estas tablas.
 
 -- Carpetas creadas en Drive por la plataforma: 'raiz' (Grabaciones) y una por salón (clave = id del salón).
-create table public.drive_carpetas (
+create table if not exists public.drive_carpetas (
   clave text primary key,
   carpeta_id text not null,
   created_at timestamptz not null default now()
 );
 
-create table public.grabacion_subidas (
+create table if not exists public.grabacion_subidas (
   id uuid primary key default gen_random_uuid(),
   salon_id uuid references public.salones (id) on delete set null, -- el registro del video sobrevive al salón
   sesion_id uuid references public.salon_sesiones (id) on delete set null,
@@ -25,6 +26,16 @@ create table public.grabacion_subidas (
   borrada_at timestamptz, -- solo la administración, desde la función
   borrada_por uuid
 );
+
+-- Puesta al día si las tablas ya existían con la primera versión. No borra filas.
+alter table public.grabacion_subidas
+  alter column salon_id drop not null,
+  drop constraint if exists grabacion_subidas_salon_id_fkey,
+  add constraint grabacion_subidas_salon_id_fkey foreign key (salon_id) references public.salones (id) on delete set null,
+  add column if not exists reemplazada_at timestamptz,
+  add column if not exists reemplazada_por uuid,
+  add column if not exists borrada_at timestamptz,
+  add column if not exists borrada_por uuid;
 
 -- Solo la función `grabaciones` (llave de servicio) lee y escribe aquí.
 alter table public.drive_carpetas enable row level security;
