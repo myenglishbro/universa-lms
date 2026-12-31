@@ -1,8 +1,9 @@
-// UNIVERSA · Edge Function `grabaciones`: abre y confirma la subida de una grabación a Google Drive.
+// UNIVERSA · Edge Function `grabaciones`: abre y confirma la subida de una grabación a Google Drive; la administración ve y borra.
 // El video NO pasa por aquí: va del navegador a Google.
 //
 // Despliegue:   supabase functions deploy grabaciones
 // Secretos:     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_REFRESH_TOKEN (Edge Functions > Secrets). Nunca en React.
+// Piloto:       GRABACIONES_SALONES = ids de salón separados por comas, o * para todos. Vacío = botón oculto, sin redesplegar.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { crearDrive } from './drive.ts'
 import { manejar } from './logica.ts'
@@ -32,6 +33,6 @@ Deno.serve(async (req) => {
   if (!clienteId || !secreto || !refresco) return responder(503, { error: 'Recording uploads are not set up yet' })
 
   const body = await req.json().catch(() => null)
-  const { status, cuerpo } = await manejar({ usuario, servidor, drive: crearDrive({ clienteId, secreto, refresco }), uid: sesion.data.user.id, origen }, body)
+  const { status, cuerpo } = await manejar({ usuario, servidor, drive: crearDrive({ clienteId, secreto, refresco }), uid: sesion.data.user.id, origen, piloto: Deno.env.get('GRABACIONES_SALONES') ?? '' }, body)
   return responder(status, cuerpo)
 })

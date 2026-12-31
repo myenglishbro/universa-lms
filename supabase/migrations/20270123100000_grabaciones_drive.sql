@@ -10,7 +10,7 @@ create table public.drive_carpetas (
 
 create table public.grabacion_subidas (
   id uuid primary key default gen_random_uuid(),
-  salon_id uuid not null references public.salones (id) on delete cascade,
+  salon_id uuid references public.salones (id) on delete set null, -- el registro del video sobrevive al salón
   sesion_id uuid references public.salon_sesiones (id) on delete set null,
   carpeta_id text not null,
   nombre text not null,
@@ -19,7 +19,11 @@ create table public.grabacion_subidas (
   estado text not null default 'subiendo' check (estado in ('subiendo', 'completa')),
   creado_por uuid not null,
   created_at timestamptz not null default now(),
-  completada_at timestamptz
+  completada_at timestamptz,
+  reemplazada_at timestamptz, -- la lección pasó a usar otro enlace; el video sigue en Drive
+  reemplazada_por uuid,
+  borrada_at timestamptz, -- solo la administración, desde la función
+  borrada_por uuid
 );
 
 -- Solo la función `grabaciones` (llave de servicio) lee y escribe aquí.
@@ -75,5 +79,14 @@ begin
                         else coalesce((select max(orden) from public.curso_lecciones where seccion_id = p_seccion), 0) + 1 end
      where id = p_id returning id into v_id;
   end if;
+
+  -- El video que deja de usarse queda marcado como reemplazado; no se borra. Si vuelve a usarse, se quita la marca.
+  if p_id is not null and v_l.url <> v_url then
+    update public.grabacion_subidas g set reemplazada_at = now(), reemplazada_por = (select auth.uid())
+     where v_l.url = 'https://drive.google.com/file/d/' || g.archivo_id || '/view'
+       and not exists (select 1 from public.curso_lecciones l where l.url = v_l.url);
+  end if;
+  update public.grabacion_subidas g set reemplazada_at = null, reemplazada_por = null
+   where g.reemplazada_at is not null and v_url = 'https://drive.google.com/file/d/' || g.archivo_id || '/view';
   return v_id;
 end $$;

@@ -23,6 +23,8 @@ const ArchivoCiclos = lazy(() => import('./pages/ArchivoCiclos'))
 const Evaluaciones = lazy(() => import('./pages/Evaluaciones'))
 const HorasDocentes = lazy(() => import('./pages/HorasDocentes'))
 const Feriados = lazy(() => import('./pages/Feriados'))
+const Grabaciones = lazy(() => import('./pages/Grabaciones'))
+const AvisoEspacio = lazy(() => import('./components/portal/AvisoEspacio'))
 const EncuestasClase = lazy(() => import('./pages/EncuestasClase'))
 const TableroCoordinador = lazy(() => import('./pages/TableroCoordinador'))
 const SupervisionClases = lazy(() => import('./pages/SupervisionClases'))
@@ -99,6 +101,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
   return (
     <Layout base="/panel" current={page} onNavigate={navegar} usuario={usuario} onSignOut={onSignOut} vistas={vistas} vista="gestion" onCambiarVista={onCambiarVista} badges={{ tickets: notifTickets.pendientes }}>
       <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}>
+      {ve('dashboard') && admin && <AvisoEspacio onVer={() => navegar('grabaciones')} />}
       {ve('dashboard') && <Dashboard data={data} onVerSalon={verSalon} />}
       {ve('tickets') && <TaskBoard miId={auth.session.user.id} notif={notifTickets} />}
       {ve('agenda') && (
@@ -173,6 +176,7 @@ function Panel({ auth, vistas, onCambiarVista, onSignOut }) {
       {ve('evaluaciones') && admin && <Evaluaciones niveles={data.niveles} onVerSalon={verSalon} />}
       {ve('ejercicios') && admin && <Ejercicios />}
       {ve('archivo') && admin && <ArchivoCiclos archivados={data.archivados} />}
+      {ve('grabaciones') && admin && <Grabaciones />}
       {ve('encuestas') && admin && <EncuestasClase />}
       {ve('coordinador') && admin && <TableroCoordinador />}
       {ve('supervision') && admin && <SupervisionClases docentes={data.docentes} />}

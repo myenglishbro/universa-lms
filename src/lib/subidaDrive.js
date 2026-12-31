@@ -55,7 +55,7 @@ export async function subirPorPartes(url, archivo, { onProgreso = () => {}, onEs
     if (r && [401, 403, 404, 410].includes(r.status)) {
       if (r.status === 404 || r.status === 410) throw new Error('This upload expired. Choose the video and upload it again.')
       const detalle = await r.text().catch(() => '')
-      throw new Error(/storageQuotaExceeded/.test(detalle) ? 'Google Drive is full. Tell the administrator.' : 'Google Drive rejected the video. Try again.')
+      throw new Error(/storageQuotaExceeded/.test(detalle) ? 'Google Drive is full. You can still paste a link below. Tell the administrator.' : 'Google Drive rejected the video. Try again.')
     }
     if (++fallos > FALLOS_SEGUIDOS) throw new Error('The connection keeps failing. Check your internet and upload it again.')
     onEstado('retrying')

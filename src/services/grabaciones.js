@@ -16,3 +16,7 @@ export async function subirGrabacion({ salonId, sesionId, titulo, archivo, ...op
   const archivoId = await subirPorPartes(url, archivo, opciones)
   return (await invocar({ accion: 'completar', id, archivo_id: archivoId })).url
 }
+
+export const subidaActiva = async (salonId) => (await invocar({ accion: 'estado', salon_id: salonId })).activa
+export const videosSubidos = () => invocar({ accion: 'videos' })
+export const borrarVideo = (id) => invocar({ accion: 'borrar', id, confirmar: true })

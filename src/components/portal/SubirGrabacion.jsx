@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
-
-const tamano = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`)
+import { peso } from '../../lib/peso'
 
 // «Upload recording» dentro de la lección: el video va directo a Google Drive y al terminar se completa el enlace.
 export default function SubirGrabacion({ falta, subir, onListo, onOcupado }) {
@@ -54,7 +53,7 @@ export default function SubirGrabacion({ falta, subir, onListo, onOcupado }) {
         <>
           <p className="truncate text-sm font-semibold text-slate-900">{estado.nombre}</p>
           <p role="status" className="text-xs text-slate-500">
-            {estado.reintentando ? 'Connection lost. It will continue on its own…' : porciento >= 100 ? 'Finishing…' : `Uploading ${porciento}% of ${tamano(estado.peso)}. Keep this window open.`}
+            {estado.reintentando ? 'Connection lost. It will continue on its own…' : porciento >= 100 ? 'Finishing…' : `Uploading ${porciento}% of ${peso(estado.peso)}. Keep this window open.`}
           </p>
           <div role="progressbar" aria-valuenow={porciento} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-2 overflow-hidden rounded-full bg-brand-100">
             <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${porciento}%` }} />
@@ -72,7 +71,7 @@ export default function SubirGrabacion({ falta, subir, onListo, onOcupado }) {
           <p className="mt-2 text-xs text-slate-500">{falta || 'MP4 up to 5 GB. It is saved to the academy’s Google Drive.'}</p>
         </>
       )}
-      {hecho && <p className="mt-2 text-xs font-medium text-brand-700">✓ {hecho} uploaded. Now publish the lesson. Drive may take a few minutes before it can be played.</p>}
+      {hecho && <p className="mt-2 text-xs font-medium text-brand-700">✓ {hecho} uploaded. Now publish the lesson. Google Drive is still processing it: students may see a “processing” message for a few minutes, sometimes up to an hour. You do not need to upload it again.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   )

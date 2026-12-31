@@ -41,6 +41,20 @@ export function crearDrive(cfg: ConfigDrive, pedir: typeof fetch = fetch) {
       const a = await json(r)
       return a.trashed ? null : (a as { id: string; size?: string; parents?: string[]; mimeType: string })
     },
+    // Espacio de la cuenta en bytes. null si la cuenta no tiene límite.
+    async espacio() {
+      const q = (await json(await llamar('/drive/v3/about?fields=storageQuota'))).storageQuota
+      return q?.limit ? { total: Number(q.limit), libre: Math.max(0, Number(q.limit) - Number(q.usage)) } : null
+    },
+    // A la papelera de Drive (se puede recuperar durante 30 días). Si ya no existe, no es un error.
+    async papelera(id: string) {
+      const r = await llamar(`/drive/v3/files/${encodeURIComponent(id)}?fields=id`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true }),
+      })
+      if (r.status !== 404) await json(r)
+    },
     async crearCarpeta(nombre: string, padre?: string) {
       const r = await llamar('/drive/v3/files?fields=id', {
         method: 'POST',

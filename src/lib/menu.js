@@ -9,6 +9,7 @@ export const navItems = [
   { id: 'salones', label: 'Group classrooms', icon: 'building', grupo: 'Classes' },
   { id: 'paquetes', label: 'Hour packages', icon: 'box', grupo: 'Classes' },
   { id: 'archivo', label: 'Cycle archive', icon: 'copy', soloAdmin: true, grupo: 'Classes' },
+  { id: 'grabaciones', label: 'Recordings', icon: 'box', soloAdmin: true, grupo: 'Classes' },
 
   { id: 'estudiantes', label: 'Students', icon: 'users', grupo: 'People' },
   { id: 'docentes', label: 'Teachers', icon: 'teacher', grupo: 'People' },

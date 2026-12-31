@@ -10,10 +10,7 @@ import useCarga from '../../hooks/useCarga'
 import { agruparContenido, claseDeEnlace, moverId, tipoLabel } from '../../lib/recursos'
 import { formatFecha } from '../../lib/salones'
 import * as servicioReal from '../../services/portal'
-import { subirGrabacion as subirReal } from '../../services/grabaciones'
-
-// Apagado salvo que el despliegue lo active: así se puede publicar o retirar sin tocar el código.
-const SUBIDA_ACTIVA = import.meta.env?.VITE_SUBIDA_GRABACIONES === '1'
+import { subidaActiva, subirGrabacion } from '../../services/grabaciones'
 
 function Accion({ icono, etiqueta, onClick, disabled }) {
   return (
@@ -37,6 +34,9 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
   const cargarSesiones = useCallback(() => servicio.sesionesDelSalon(salonId), [servicio, salonId])
   const contenido = useCarga(cargarContenido, [])
   const sesiones = useCarga(cargarSesiones, [])
+  // El servidor decide en qué salones se ofrece «Upload recording»; si no responde, queda solo el enlace.
+  const cargarSubida = useCallback(() => subidaActiva(salonId), [salonId])
+  const subida = useCarga(cargarSubida, false)
 
   const [modal, setModal] = useState(null) // { tipo: 'seccion' | 'leccion', seccion?, leccion? }
   const [error, setError] = useState('')
@@ -188,7 +188,7 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
         <LeccionForm
           leccion={modal.leccion}
           sesiones={sesiones.datos}
-          subir={SUBIDA_ACTIVA ? (o) => subirReal({ ...o, salonId }) : undefined}
+          subir={subida.datos ? (o) => subirGrabacion({ ...o, salonId }) : undefined}
           onClose={() => setModal(null)}
           onSave={(v) => enModal(() => servicio.guardarLeccion(modal.leccion?.id ?? null, modal.seccion.id, v))}
         />
