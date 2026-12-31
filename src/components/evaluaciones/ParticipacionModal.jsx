@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import { inputClass } from '../ui/Field'
@@ -80,11 +81,11 @@ function Formulario({ detalle, alumnoId, servicio, onCambio, onClose, mensaje, s
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        {evaluacion.modulo} · participation per class{evaluacion.tipo === 'formative' ? ' (part of the Formative)' : ` · weight ${fmtNota(evaluacion.peso)} points`}. Mark only the classes in which the student met their participation. You can mark classes in advance. Excused classes or those before they joined do not count: they neither add nor subtract.
+        {enIngles(evaluacion.modulo)} · participation per class{evaluacion.tipo === 'formative' ? ' (part of the Formative)' : ` · weight ${fmtNota(evaluacion.peso)} points`}. Mark only the classes in which the student met their participation. You can mark classes in advance. Excused classes or those before they joined do not count: they neither add nor subtract.
       </p>
 
       {sesiones.length === 0 ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-800">Este módulo todavía no tiene clases asignadas. Administración debe indicar qué clases del calendario abarca (en el detalle del salón).</p>
+        <p className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-800">This module has no classes assigned yet. An administrator has to set which calendar classes it covers (in the classroom detail).</p>
       ) : (
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {sesiones.map((s) => {

@@ -10,7 +10,7 @@ import * as servicioReal from '../../services/evaluaciones'
 export default function PendientesAdmin({ servicio = servicioReal, onVerSalon }) {
   const cargar = useCallback(() => servicio.pendientes(), [servicio])
   const { datos, cargando, error, recargar } = useCarga(cargar, null)
-  if (error) return <p className="text-sm text-red-600">No se pudieron cargar los pendientes: {error}</p>
+  if (error) return <p className="text-sm text-red-600">Could not load the pending items: {error}</p>
   if (cargando || !datos) return <p className="py-6 text-center text-sm text-slate-500">Loading…</p>
 
   const porDocente = new Map()

@@ -1,10 +1,13 @@
 import { useCallback, useState } from 'react'
 import Icon from '../ui/Icon'
 import Libro from './Libro'
+import VentanaGrabacion from '../portal/VentanaGrabacion'
 import useCarga from '../../hooks/useCarga'
 import { libroDe } from '../../lib/libroSalon'
 import { porcentajeAsistencia } from '../../lib/asistencia'
 import { formatFecha, textoFin } from '../../lib/salones'
+import { clasesSinGrabacion } from '../../lib/subidaRapida'
+import { enIngles } from '../../lib/textos'
 import * as asistenciaReal from '../../services/asistencia'
 import * as ejerciciosReal from '../../services/ejercicios'
 
@@ -72,7 +75,7 @@ export function LineaModulos({ modulos, actual }) {
 
 // Portada del salón: avance por módulos, próxima clase y fin; debajo, las clases que piden atención y los estudiantes con su asistencia.
 // Todo es extra: si una consulta falla, la portada muestra el resto.
-export default function PortadaSalon({ salon, fin, avance, onIr, asistencia = asistenciaReal, ejercicios = ejerciciosReal }) {
+export default function PortadaSalon({ salon, fin, avance, onIr, puedeEditar = false, asistencia = asistenciaReal, ejercicios = ejerciciosReal }) {
   const [hoy] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' }))
   const cargarModulos = useCallback(() => ejercicios.opcionesFormative(salon.id).catch(() => null), [ejercicios, salon.id])
   const cargarClases = useCallback(() => asistencia.clasesDelSalon(salon.id), [asistencia, salon.id])
@@ -82,18 +85,22 @@ export default function PortadaSalon({ salon, fin, avance, onIr, asistencia = as
   const clases = useCarga(cargarClases, null)
   const grabadas = useCarga(cargarGrabadas, null)
   const alumnos = useCarga(cargarAlumnos, null)
+  const [rapida, setRapida] = useState(null)
 
   const lista = clases.datos ?? []
   const proxima = lista.find((c) => c.estado_registro === 'proxima')
   const sinGrabacion = (c) => grabadas.datos != null && c.fecha < hoy && !grabadas.datos.has(c.sesion_id)
   const atender = lista.filter((c) => c.estado_registro === 'pendiente' || sinGrabacion(c)).reverse().slice(0, 4)
-  const modulos = opciones.datos?.destinos ?? []
+  const modulos = (opciones.datos?.destinos ?? []).map((m) => ({ ...m, modulo: enIngles(m.modulo) }))
+  const pendientes = clasesSinGrabacion(lista, grabadas.datos, hoy)
+  const puedeSubir = new Set(puedeEditar ? pendientes.map((c) => c.sesion_id) : [])
   const actual = modulos.findIndex((m) => m.actual)
   const libro = libroDe(modulos, opciones.datos?.nivel_orden, salon.cicloDesde)
   const matriculados = (alumnos.datos ?? []).filter((a) => a.matriculado)
 
   return (
     <div className="space-y-6">
+      {rapida && <VentanaGrabacion salonId={salon.id} pendientes={pendientes} sesionInicial={rapida} onClose={() => setRapida(null)} onCambio={grabadas.recargar} />}
       <section className={TARJETA}>
         <div className="grid grid-cols-2 items-center gap-y-4 px-6 pt-5 sm:flex sm:flex-wrap sm:divide-x sm:divide-brand-200/50">
           <Libro libro={libro} className="col-span-2 sm:mr-auto sm:!border-0 sm:pr-8" />
@@ -126,7 +133,7 @@ export default function PortadaSalon({ salon, fin, avance, onIr, asistencia = as
               {atender.map((c) => {
                 const pendiente = c.estado_registro === 'pendiente'
                 return (
-                  <li key={c.sesion_id} className="group flex items-center gap-4 px-5 py-2.5 transition-colors hover:bg-white/60">
+                  <li key={c.sesion_id} className="group flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition-colors hover:bg-white/60">
                     <span className="w-11 shrink-0 rounded-xl bg-white/80 py-1 text-center shadow-sm text-[10px] font-bold uppercase text-brand-600">
                       {mes(c.fecha)}
                       <span className="block text-base leading-5 text-ink">{c.fecha.slice(8)}</span>
@@ -139,11 +146,18 @@ export default function PortadaSalon({ salon, fin, avance, onIr, asistencia = as
                     </span>
                     <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
                       <span aria-hidden="true" className={`h-2 w-2 rounded-full ${pendiente ? 'bg-peach-500' : 'bg-slate-300'}`} />
-                      {pendiente ? 'No attendance' : 'No recording'}
+                      {[pendiente && 'No attendance', puedeSubir.has(c.sesion_id) && 'No recording'].filter(Boolean).join(' · ')}
                     </span>
-                    <button type="button" onClick={() => onIr('asistencia')} className="w-20 rounded-lg bg-brand-50 py-1.5 text-xs font-semibold text-brand-700 transition-colors group-hover:bg-brand-600 group-hover:text-white">
-                      {pendiente ? 'Record' : 'Review'}
-                    </button>
+                    <span className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
+                      <button type="button" onClick={() => onIr('asistencia')} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand-50 px-4 text-sm font-semibold text-brand-700 hover:bg-brand-100 sm:flex-none">
+                        <Icon name="checksquare" className="h-4 w-4" /> {pendiente ? 'Record' : 'Review'}
+                      </button>
+                      {puedeSubir.has(c.sesion_id) && (
+                        <button type="button" onClick={() => setRapida(c.sesion_id)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 sm:flex-none">
+                          <Icon name="camera" className="h-4 w-4" /> Upload recording
+                        </button>
+                      )}
+                    </span>
                   </li>
                 )
               })}

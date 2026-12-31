@@ -12,7 +12,7 @@ import { formatFecha } from '../../lib/salones'
 import * as servicioReal from '../../services/portal'
 import { subidaActiva, subirGrabacion } from '../../services/grabaciones'
 
-function Accion({ icono, etiqueta, onClick, disabled }) {
+function Accion({ icono, texto, etiqueta, onClick, disabled }) {
   return (
     <button
       type="button"
@@ -20,9 +20,10 @@ function Accion({ icono, etiqueta, onClick, disabled }) {
       aria-label={etiqueta}
       disabled={disabled}
       onClick={onClick}
-      className="rounded-md p-1.5 text-slate-400 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30 disabled:hover:bg-transparent"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-600 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30 disabled:hover:bg-transparent"
     >
       <Icon name={icono} className="h-4 w-4" />
+      {texto}
     </button>
   )
 }
@@ -115,7 +116,7 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
       ) : secciones.length === 0 ? (
         !contenido.error && (
           <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-10 text-center text-sm text-slate-500">
-            Empieza creando una sección (por ejemplo «Semana 1») y publica dentro de ella tus grabaciones y materiales.
+            Start by creating a section (for example “Week 1”) and publish your recordings and materials inside it.
           </p>
         )
       ) : (
@@ -124,13 +125,13 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
             <Card key={s.id} className={s.oculta ? 'opacity-70' : ''}>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  {s.titulo} {s.oculta && <Badge color="slate">Oculta</Badge>}
+                  {s.titulo} {s.oculta && <Badge color="slate">Hidden</Badge>}
                 </h2>
-                <div className="flex items-center">
-                  <Accion icono="up" etiqueta={`Move section ${s.titulo} up`} disabled={i === 0} onClick={() => mover(idsSecciones, s.id, -1, (ids) => servicio.reordenarSecciones(salonId, ids))} />
-                  <Accion icono="down" etiqueta={`Move section ${s.titulo} down`} disabled={i === secciones.length - 1} onClick={() => mover(idsSecciones, s.id, 1, (ids) => servicio.reordenarSecciones(salonId, ids))} />
-                  <Accion icono="pencil" etiqueta={`Edit section ${s.titulo}`} onClick={() => setModal({ tipo: 'seccion', seccion: s })} />
-                  <Accion icono={s.oculta ? 'eye' : 'eyeoff'} etiqueta={`${s.oculta ? 'Show' : 'Hide'} section ${s.titulo}`} onClick={() => ejecutar(() => servicio.ocultarSeccion(s.id, !s.oculta))} />
+                <div className="flex flex-wrap items-center">
+                  <Accion icono="up" texto="Up" etiqueta={`Move section ${s.titulo} up`} disabled={i === 0} onClick={() => mover(idsSecciones, s.id, -1, (ids) => servicio.reordenarSecciones(salonId, ids))} />
+                  <Accion icono="down" texto="Down" etiqueta={`Move section ${s.titulo} down`} disabled={i === secciones.length - 1} onClick={() => mover(idsSecciones, s.id, 1, (ids) => servicio.reordenarSecciones(salonId, ids))} />
+                  <Accion icono="pencil" texto="Edit" etiqueta={`Edit section ${s.titulo}`} onClick={() => setModal({ tipo: 'seccion', seccion: s })} />
+                  <Accion icono={s.oculta ? 'eye' : 'eyeoff'} texto={s.oculta ? 'Show' : 'Hide'} etiqueta={`${s.oculta ? 'Show' : 'Hide'} section ${s.titulo}`} onClick={() => ejecutar(() => servicio.ocultarSeccion(s.id, !s.oculta))} />
                 </div>
               </div>
               {s.lecciones.length === 0 ? (
@@ -146,8 +147,8 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
                             <Icon name={claseDeEnlace(l.url)?.icono ?? 'link'} className="h-4 w-4" />
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-slate-900">
-                              {l.titulo} {l.oculta && <Badge color="slate">Oculta</Badge>}
+                            <p className="truncate text-base font-medium text-slate-900">
+                              {l.titulo} {l.oculta && <Badge color="slate">Hidden</Badge>}
                             </p>
                             <p className="text-xs text-slate-500">
                               {tipoLabel(l.tipo)}
@@ -155,11 +156,11 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center">
-                          <Accion icono="up" etiqueta={`Move lesson ${l.titulo} up`} disabled={j === 0} onClick={() => mover(ids, l.id, -1, (n) => servicio.reordenarLecciones(s.id, n))} />
-                          <Accion icono="down" etiqueta={`Move lesson ${l.titulo} down`} disabled={j === s.lecciones.length - 1} onClick={() => mover(ids, l.id, 1, (n) => servicio.reordenarLecciones(s.id, n))} />
-                          <Accion icono="pencil" etiqueta={`Edit lesson ${l.titulo}`} onClick={() => setModal({ tipo: 'leccion', seccion: s, leccion: l })} />
-                          <Accion icono={l.oculta ? 'eye' : 'eyeoff'} etiqueta={`${l.oculta ? 'Show' : 'Hide'} lesson ${l.titulo}`} onClick={() => ejecutar(() => servicio.ocultarLeccion(l.id, !l.oculta))} />
+                        <div className="flex flex-wrap items-center">
+                          <Accion icono="up" texto="Up" etiqueta={`Move lesson ${l.titulo} up`} disabled={j === 0} onClick={() => mover(ids, l.id, -1, (n) => servicio.reordenarLecciones(s.id, n))} />
+                          <Accion icono="down" texto="Down" etiqueta={`Move lesson ${l.titulo} down`} disabled={j === s.lecciones.length - 1} onClick={() => mover(ids, l.id, 1, (n) => servicio.reordenarLecciones(s.id, n))} />
+                          <Accion icono="pencil" texto="Edit" etiqueta={`Edit lesson ${l.titulo}`} onClick={() => setModal({ tipo: 'leccion', seccion: s, leccion: l })} />
+                          <Accion icono={l.oculta ? 'eye' : 'eyeoff'} texto={l.oculta ? 'Show' : 'Hide'} etiqueta={`${l.oculta ? 'Show' : 'Hide'} lesson ${l.titulo}`} onClick={() => ejecutar(() => servicio.ocultarLeccion(l.id, !l.oculta))} />
                         </div>
                       </li>
                     )
@@ -167,7 +168,7 @@ export default function GestionContenido({ salonId, servicio = servicioReal }) {
                 </ul>
               )}
               <div className="border-t border-slate-100 px-4 py-2">
-                <Button variant="ghost" className="px-2 py-1" onClick={() => setModal({ tipo: 'leccion', seccion: s })}>
+                <Button variant="ghost" className="min-h-11 px-3 text-base" onClick={() => setModal({ tipo: 'leccion', seccion: s })}>
                   <Icon name="plus" className="h-4 w-4" /> Add lesson
                 </Button>
               </div>

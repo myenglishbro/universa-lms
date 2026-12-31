@@ -2,9 +2,9 @@
 // La validación definitiva la hace Supabase (curso_proveedor); aquí se da respuesta inmediata y se calcula el reproductor.
 
 export const tiposRecurso = [
-  { value: 'grabacion', label: 'Class recording', ayuda: 'YouTube, Vimeo o Google Drive' },
-  { value: 'video', label: 'Video', ayuda: 'YouTube, Vimeo o Google Drive' },
-  { value: 'documento', label: 'Documento / PDF', ayuda: 'Google Drive, Docs or Slides' },
+  { value: 'grabacion', label: 'Class recording', ayuda: 'YouTube, Vimeo or Google Drive' },
+  { value: 'video', label: 'Video', ayuda: 'YouTube, Vimeo or Google Drive' },
+  { value: 'documento', label: 'Document / PDF', ayuda: 'Google Drive, Docs or Slides' },
   { value: 'enlace', label: 'Supplementary link', ayuda: 'Any https link' },
 ]
 export const tipoLabel = (v) => tiposRecurso.find((t) => t.value === v)?.label ?? v

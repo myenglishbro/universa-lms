@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -247,7 +248,7 @@ function SelectorModulo({ modulos, alumnos, valor, onCambio }) {
             onClick={() => onCambio(m.id)}
             className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${on ? 'bg-brand-600 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300'}`}
           >
-            {m.nombre}
+            {enIngles(m.nombre)}
             {m.version_id ? (
               <span className={`text-[11px] tabular-nums ${on ? 'text-white/80' : 'text-slate-400'}`}>
                 {v.pub}/{v.total}
@@ -344,14 +345,14 @@ function Tabla({ datos, alumnos, soloPendientes, modulosVista, enTodos, onAbrir,
                   <Fragment key={m.id}>
                     {enTodos ? (
                       <Seccion columnas={columnas} className="bg-slate-50">
-                        <span className="text-sm font-semibold text-slate-800">{m.nombre}</span>
+                        <span className="text-sm font-semibold text-slate-800">{enIngles(m.nombre)}</span>
                         {m.plantilla && <span className="ml-2 text-xs font-normal text-slate-400">{m.plantilla}</span>}
                         {!m.version_id && <span className="ml-2 text-xs font-normal text-amber-600">No template assigned</span>}
                       </Seccion>
                     ) : (
                       !m.version_id && (
                         <Seccion columnas={columnas} className="bg-amber-50">
-                          <span className="text-xs font-medium text-amber-700">No assessment template assigned to {m.nombre} yet. Ask administration to assign one.</span>
+                          <span className="text-xs font-medium text-amber-700">No assessment template assigned to {enIngles(m.nombre)} yet. Ask administration to assign one.</span>
                         </Seccion>
                       )
                     )}
@@ -498,7 +499,7 @@ function VistaAlumno({ datos, onAbrir, onInforme, onSeguimiento }) {
             return (
               <Card key={m.id} className="p-4">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-900">{m.nombre}</h4>
+                  <h4 className="text-sm font-semibold text-slate-900">{enIngles(m.nombre)}</h4>
                   <p className="text-xs text-slate-600">
                     {r && !r.sin_plantilla && r.peso_evaluado > 0 ? (
                       <>

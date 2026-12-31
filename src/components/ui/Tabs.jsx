@@ -3,7 +3,7 @@ import Icon from './Icon'
 
 // Pestañas accesibles (flechas ← → para moverse). `tabs`: [{ id, label, icon?, conteo?, alerta? }]; `mas` (mismo formato) va en el menú «More».
 // El contenido lo pinta quien la usa.
-export default function Tabs({ tabs, mas = [], activa, onCambiar, etiqueta = 'Secciones' }) {
+export default function Tabs({ tabs, mas = [], activa, onCambiar, etiqueta = 'Secciones', grande = false }) {
   const refs = useRef({})
   const [abierto, setAbierto] = useState(false)
   const mover = (e, i) => {
@@ -15,10 +15,10 @@ export default function Tabs({ tabs, mas = [], activa, onCambiar, etiqueta = 'Se
     refs.current[t.id]?.focus()
   }
   const enMas = mas.find((t) => t.id === activa)
-  const clase = (on) => `inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${on ? 'bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md shadow-brand-600/30' : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700'}`
+  const clase = (on) => `inline-flex shrink-0 items-center gap-1.5 rounded-lg font-medium transition ${grande ? 'min-h-16 flex-col justify-center px-2 py-1.5 text-center text-sm leading-tight sm:min-h-12 sm:flex-row sm:px-4 sm:text-base' : 'px-3 py-1.5 text-sm'} ${on ? 'bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-md shadow-brand-600/30' : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700'}`
   return (
-    <div className="flex items-center gap-1 vidrio relative z-20 rounded-xl p-1">
-      <div role="tablist" aria-label={etiqueta} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className={`flex gap-1 vidrio relative z-20 rounded-xl p-1 ${grande ? 'flex-col sm:flex-row sm:items-center' : 'items-center'}`}>
+      <div role="tablist" aria-label={etiqueta} className={grande ? 'grid min-w-0 grid-cols-3 gap-1 sm:flex sm:flex-wrap' : 'flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}>
         {tabs.map((t, i) => {
           const on = t.id === activa
           return (
@@ -44,7 +44,7 @@ export default function Tabs({ tabs, mas = [], activa, onCambiar, etiqueta = 'Se
         })}
       </div>
       {mas.length > 0 && (
-        <div className="relative ml-auto shrink-0" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAbierto(false)}>
+        <div className={`relative ml-auto shrink-0 ${grande ? 'w-full sm:w-auto [&>button]:w-full [&>button]:min-h-12 [&>button]:flex-row' : ''}`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAbierto(false)}>
           <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className={clase(!!enMas)}>
             {enMas ? enMas.label : 'More'}
             <Icon name="down" className="h-4 w-4" />

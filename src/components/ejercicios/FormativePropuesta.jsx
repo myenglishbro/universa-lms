@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -276,7 +277,7 @@ export default function FormativePropuesta({ salonId, servicio, onVolver }) {
           label="Module"
           value={actual}
           onChange={(e) => setElegida(e.target.value)}
-          options={[{ value: '', label: 'Elige el módulo…' }, ...destinos.map((d) => ({ value: d.evaluacion_id, label: d.modulo }))]}
+          options={[{ value: '', label: 'Choose the module…' }, ...destinos.map((d) => ({ value: d.evaluacion_id, label: enIngles(d.modulo) }))]}
         />
       )}
       {actual && <PropuestaModulo key={actual} evaluacionId={actual} servicio={servicio} />}

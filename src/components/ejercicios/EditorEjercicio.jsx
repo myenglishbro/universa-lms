@@ -114,7 +114,7 @@ export default function EditorEjercicio({ tipo, datos, onChange }) {
                 <div className="space-y-2">
                   <Field label="Question" value={it.enunciado} onChange={(e) => ponerItem(i, { ...it, enunciado: e.target.value })} />
                   <fieldset>
-                    <legend className="mb-1 text-sm font-medium text-slate-700">Opciones (marca la correcta)</legend>
+                    <legend className="mb-1 text-sm font-medium text-slate-700">Options (mark the correct one)</legend>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {it.opciones.map((o, k) => (
                         <label key={k} className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${it.correcta === k ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white'}`}>

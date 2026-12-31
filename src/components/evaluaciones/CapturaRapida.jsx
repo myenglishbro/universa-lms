@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -539,7 +540,7 @@ function Captura({ datos, servicio, onCambio, inicial }) {
     <Card className="space-y-4 p-4 sm:p-5">
       <div className="space-y-3 rounded-2xl bg-slate-50 p-3 sm:p-4">
         {modulos.length > 1 && (
-          <Pildoras etiqueta="Module" valor={modulo.id} onCambio={(id) => { setModuloId(id); setEvalId('') }} opciones={modulos.map((m) => ({ id: m.id, texto: m.nombre }))} />
+          <Pildoras etiqueta="Module" valor={modulo.id} onCambio={(id) => { setModuloId(id); setEvalId('') }} opciones={modulos.map((m) => ({ id: m.id, texto: enIngles(m.nombre) }))} />
         )}
         <Pildoras etiqueta="Component" valor={ev.id} onCambio={setEvalId} opciones={modulo.evaluaciones.map((e) => ({ id: e.id, texto: e.nombre, nota: `${fmtNota(e.peso)} pts · ${avance(e)} published`, aviso: sinGuardar(e) }))} />
         {unidades.length > 0 && ev.tipo !== 'participacion' && (

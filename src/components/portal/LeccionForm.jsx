@@ -100,7 +100,7 @@ export default function LeccionForm({ leccion, sesiones = [], subir, onSave, onC
             value={v.sesionId}
             onChange={cambiar}
             options={[
-              { value: '', label: exigeClase ? 'Choose the class…' : 'Sin vincular' },
+              { value: '', label: exigeClase ? 'Choose the class…' : 'Not linked' },
               ...sesiones.map((s) => ({ value: s.id, label: `${formatFecha(s.fecha)} · ${s.hora_inicio.slice(0, 5)}–${s.hora_fin.slice(0, 5)}` })),
             ]}
           />

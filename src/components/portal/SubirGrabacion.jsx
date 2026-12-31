@@ -4,7 +4,7 @@ import Icon from '../ui/Icon'
 import { peso } from '../../lib/peso'
 
 // «Upload recording» dentro de la lección: el video va directo a Google Drive y al terminar se completa el enlace.
-export default function SubirGrabacion({ falta, subir, onListo, onOcupado }) {
+export default function SubirGrabacion({ falta, subir, onListo, onOcupado, texto = 'Upload recording', automatico = false }) {
   const [estado, setEstado] = useState(null) // { nombre, peso, avance, reintentando } mientras sube
   const [error, setError] = useState('')
   const [hecho, setHecho] = useState('')
@@ -65,13 +65,13 @@ export default function SubirGrabacion({ falta, subir, onListo, onOcupado }) {
       ) : (
         <>
           <label className={`inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 ${falta ? 'cursor-not-allowed bg-slate-200 text-slate-500' : 'cursor-pointer bg-brand-600 text-white hover:bg-brand-700'}`}>
-            <Icon name="up" className="h-4 w-4" /> Upload recording
+            <Icon name="up" className="h-4 w-4" /> {texto}
             <input type="file" accept="video/mp4,.mp4" className="sr-only" disabled={Boolean(falta)} onChange={elegir} />
           </label>
           <p className="mt-2 text-xs text-slate-500">{falta || 'MP4 up to 5 GB. It is saved to the academy’s Google Drive.'}</p>
         </>
       )}
-      {hecho && <p className="mt-2 text-xs font-medium text-brand-700">✓ {hecho} uploaded. Now publish the lesson. Google Drive is still processing it: students may see a “processing” message for a few minutes, sometimes up to an hour. You do not need to upload it again.</p>}
+      {hecho && !automatico && <p className="mt-2 text-xs font-medium text-brand-700">✓ {hecho} uploaded. Now publish the lesson. Google Drive is still processing it: students may see a “processing” message for a few minutes, sometimes up to an hour. You do not need to upload it again.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   )

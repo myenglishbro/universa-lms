@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
@@ -84,7 +85,7 @@ export default function AsistenteAsignar({ salonId, servicio, onElegir, onVerTod
                         setUnidad('')
                       }}
                     >
-                      {d.modulo}
+                      {enIngles(d.modulo)}
                       {d.actual ? ' · current' : ''}
                     </Chip>
                   ))}
@@ -108,7 +109,7 @@ export default function AsistenteAsignar({ salonId, servicio, onElegir, onVerTod
               <Paso titulo={`${que === 'assessment' ? '3' : '4'}. Choose the exercise`}>
                 {encontrados.length === 0 ? (
                   <p className="rounded-xl bg-peach-50 px-3 py-2 text-sm text-peach-700">
-                    There are no exercises for {dondeBusca} · {destino.modulo}
+                    There are no exercises for {dondeBusca} · {enIngles(destino.modulo)}
                     {que === 'assessment' ? '' : ` · ${unidad}`} yet. Ask administration to add them, or look in the whole bank.
                   </p>
                 ) : (

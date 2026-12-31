@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -253,7 +254,7 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
       ? 'Writing Assessment exam'
       : modo === 'practica'
         ? 'Practice: it will not change any grade.'
-        : [destino?.modulo ?? (opciones?.destinos.length === 1 ? opciones.destinos[0].modulo : ''), unidad, HABILIDADES.find((h) => h.id === habilidad)?.label].filter(Boolean).join(' · ') || 'Choose where it counts'
+        : [enIngles(destino?.modulo ?? (opciones?.destinos.length === 1 ? opciones.destinos[0].modulo : '')), unidad, HABILIDADES.find((h) => h.id === habilidad)?.label].filter(Boolean).join(' · ') || 'Choose where it counts'
 
   const asignar = async () => {
     setFalla('')
@@ -301,11 +302,11 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
         <div className="space-y-4 rounded-2xl bg-slate-50/70 p-4">
           {opciones.destinos.length === 1 ? (
             <p className="text-sm text-slate-600">
-              Module: <strong className="text-slate-900">{opciones.destinos[0].modulo}</strong>
+              Module: <strong className="text-slate-900">{enIngles(opciones.destinos[0].modulo)}</strong>
             </p>
           ) : (
             <Bloque titulo="Module">
-              <Chips valor={evaluacionId} onChange={elegirModulo} items={opciones.destinos.map((d) => ({ value: d.evaluacion_id, label: d.modulo }))} />
+              <Chips valor={evaluacionId} onChange={elegirModulo} items={opciones.destinos.map((d) => ({ value: d.evaluacion_id, label: enIngles(d.modulo) }))} />
             </Bloque>
           )}
           {destino && (
@@ -444,7 +445,7 @@ export default function EjerciciosSalon({ salonId, esAdmin = false, userId, serv
                 {opcionesExamen && opcionesExamen.length === 0 && <p className="rounded-xl bg-peach-50 px-3 py-2 text-sm text-peach-700">This classroom has no module with a Writing by tasks (Task 1 and Task 2).</p>}
                 {opcionesExamen && opcionesExamen.length > 0 && (
                   <Bloque titulo="Which module’s Writing does it feed?">
-                    <Chips valor={evaluacionId} onChange={setEvaluacionId} items={opcionesExamen.map((x) => ({ value: x.evaluacion_id, label: x.asignado ? `${x.modulo} · already has an exam` : x.modulo, disabled: x.asignado }))} />
+                    <Chips valor={evaluacionId} onChange={setEvaluacionId} items={opcionesExamen.map((x) => ({ value: x.evaluacion_id, label: x.asignado ? `${enIngles(x.modulo)} · already has an exam` : enIngles(x.modulo), disabled: x.asignado }))} />
                   </Bloque>
                 )}
                 <Bloque titulo="Time limit">

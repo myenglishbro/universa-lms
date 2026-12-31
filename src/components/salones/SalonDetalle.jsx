@@ -75,6 +75,7 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
     { id: 'clases', label: 'Classes', icon: 'calendar', conteo: (puedeEditar && p?.porRegistrar) || null, alerta: true },
     ...(puedeEditar
       ? [
+          { id: 'recursos', label: 'Videos & Materials', icon: 'play' },
           { id: 'evaluaciones', label: 'Grades', icon: 'chart' },
           { id: 'ejercicios', label: 'Activities', icon: 'pen' },
         ]
@@ -82,7 +83,6 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
   ]
   const mas = puedeEditar
     ? [
-        { id: 'recursos', label: 'Resources' },
         { id: 'modulos', label: 'Module setup' },
       ]
     : []
@@ -127,8 +127,8 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
         {puedeEditar && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
-              <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="More actions" className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-100 bg-white text-lg font-bold leading-none text-brand-700 hover:bg-brand-50">
-                ⋯
+              <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} className="flex min-h-10 items-center justify-center gap-2 rounded-full border border-brand-100 bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                <span aria-hidden="true" className="text-lg font-bold leading-none">⋯</span> Options
               </button>
               {/* Se oculta sin desmontarse: la descarga del Excel conserva su estado. */}
               <div className={`absolute left-0 top-full z-30 mt-2 w-60 flex-col items-stretch gap-1 rounded-2xl border border-brand-100 bg-white p-2 shadow-xl sm:left-auto sm:right-0 ${menu ? 'flex' : 'hidden'}`}>
@@ -176,13 +176,14 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
 
       {otras.length > 0 && <PorAtender alertas={otras} onIr={ir} aviso={puedeEditar ? mensajeAviso(salon) : ''} />}
 
-      <Tabs tabs={principales} mas={mas} activa={tab} onCambiar={setTab} etiqueta="Classroom sections" />
+      <Tabs grande tabs={principales} mas={mas} activa={tab} onCambiar={setTab} etiqueta="Classroom sections" />
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0 pt-4">
         {tab === 'resumen' && (
           <>
             {puedeEditar && (
               <PortadaSalon
+                puedeEditar={puedeEditar}
                 key={salon.id}
                 salon={salon}
                 fin={fechaFinSalon(salon)}

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import GestionContenido from '../../components/portal/GestionContenido'
+import VentanaGrabacion from '../../components/portal/VentanaGrabacion'
 import EnlaceRecursos from '../../components/portal/EnlaceRecursos'
 import BotonCourseAdvance from '../../components/courseAdvance/BotonCourseAdvance'
 import Button from '../../components/ui/Button'
@@ -16,6 +17,7 @@ import { porcentajeAvance } from '../../lib/asistencia'
 import { minutosTexto } from '../../lib/paquetes'
 import { horariosTexto } from '../../lib/recursos'
 import { formatFecha } from '../../lib/salones'
+import { clasesSinGrabacion, fechaCorta } from '../../lib/subidaRapida'
 import * as asistenciaReal from '../../services/asistencia'
 import * as evaluacionesReal from '../../services/evaluaciones'
 import * as ejerciciosReal from '../../services/ejercicios'
@@ -39,6 +41,15 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
   const opciones = useCarga(cargarOpciones, null)
   const libro = libroDe(opciones.datos?.destinos, opciones.datos?.nivel_orden)
   const clases = useCarga(cargarClases, null)
+  const cargarGrabadas = useCallback(() => (asistencia.clasesConGrabacion ? asistencia.clasesConGrabacion(salon.salon_id).then((x) => new Set(x)).catch(() => null) : Promise.resolve(null)), [asistencia, salon.salon_id])
+  const grabadas = useCarga(cargarGrabadas, null)
+  const [rapida, setRapida] = useState(null)
+  const [version, setVersion] = useState(0) // tras publicar desde los botones rápidos, la pestaña abierta se vuelve a leer
+  const pendientes = clasesSinGrabacion(clases.datos ?? [], grabadas.datos, hoy)
+  const publicado = () => {
+    setVersion((v) => v + 1)
+    return grabadas.recargar()
+  }
 
   const p = progreso.datos
   const horas = p?.horas ?? null
@@ -55,9 +66,9 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
   // Mismos nombres que ve administración.
   const tabs = [
     { id: 'clases', label: 'Classes', icon: 'calendar', conteo: porRegistrar || null, alerta: true },
+    { id: 'recursos', label: 'Videos & Materials', icon: 'play' },
     { id: 'evaluaciones', label: 'Grades', icon: 'chart' },
     { id: 'ejercicios', label: 'Activities', icon: 'pen' },
-    { id: 'recursos', label: 'Resources', icon: 'book' },
     { id: 'estudiantes', label: 'Students', icon: 'users', conteo: salon.estudiantes },
   ]
 
@@ -69,12 +80,31 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
 
       <Cabecera titulo={salon.nombre} subtitulo={`${salon.nivel || 'No level'} · ${horariosTexto(salon.horarios)}`} />
 
+      {rapida && <VentanaGrabacion salonId={salon.salon_id} pendientes={pendientes} sesionInicial={rapida} servicio={servicio} onClose={() => setRapida(null)} onCambio={publicado} />}
+        {pendientes.length > 0 && (
+          <Card className="mb-4">
+            <h2 className="border-b border-slate-100 px-4 py-3 text-base font-bold text-slate-900">Classes without recording ({pendientes.length})</h2>
+            <ul className="divide-y divide-slate-100">
+              {pendientes.slice(0, 3).map((c) => (
+                <li key={c.sesion_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <span className="text-base font-semibold text-slate-800">
+                    Class {c.numero} · {fechaCorta(c.fecha)} <span className="font-normal text-slate-500">{hora(c.hora_inicio)}</span>
+                  </span>
+                  <Button variant="secondary" className="min-h-12 w-full text-base sm:w-auto" onClick={() => setRapida(c.sesion_id)}>
+                    <Icon name="camera" className="h-5 w-5" /> Upload recording
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
       <Libro libro={libro} className="vidrio mb-3 rounded-2xl px-5 py-3" />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador icono="calendar" titulo="Next class" valor={<span className="text-lg">{cuando}</span>} onClick={() => irA('clases')} />
         <Indicador icono={porRegistrar > 0 ? 'alert' : 'check'} tono={porRegistrar > 0 ? 'peach' : 'verde'} titulo="To record" valor={p ? porRegistrar : '—'} detalle={porRegistrar > 0 ? 'Tap to record attendance' : 'All up to date'} onClick={() => irA('clases')} />
-        <Indicador icono="clock" titulo="Progress" valor={<span className="text-lg">{!p ? '—' : horas ? `${minutosTexto(horas.consumidas)} of ${minutosTexto(horas.contratadas)}` : `${p.realizadas} of ${p.total} classes`}</span>} pct={pct} />
+        <Indicador icono="clock" titulo="Progress" valor={<span className="text-lg">{!p ? '—' : horas ? `${minutosTexto(horas.consumidas)} of ${minutosTexto(horas.contratadas)}` : p.total ? `${p.realizadas} of ${p.total} classes` : `${p.realizadas} classes held`}</span>} pct={pct} />
         <Indicador icono="users" titulo="Students" valor={`${salon.estudiantes} of ${salon.capacidad}`} onClick={() => irA('estudiantes')} />
       </div>
 
@@ -94,9 +124,9 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
         </div>
       )}
 
-      <Tabs tabs={tabs} activa={pestana} onCambiar={setPestana} etiqueta="Classroom sections" />
+      <Tabs grande tabs={tabs} activa={pestana} onCambiar={setPestana} etiqueta="Classroom sections" />
 
-      <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="pt-5">
+      <div key={version} role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="pt-5">
         {pestana === 'clases' ? (
           <SeguimientoSalon salonId={salon.salon_id} servicio={asistencia} portal={servicio} puedeMarcar compacto onCambio={actualizar} />
         ) : pestana === 'ejercicios' ? (

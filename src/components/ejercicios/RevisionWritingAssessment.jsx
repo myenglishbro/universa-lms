@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { enIngles } from '../../lib/textos'
 import CriteriosRubrica from '../evaluaciones/CriteriosRubrica'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
@@ -94,7 +95,7 @@ export default function RevisionWritingAssessment({ asignacionId, servicio = ser
       <div className="mb-4">
         <h2 className="text-lg font-semibold text-slate-900">{a.titulo}</h2>
         <p className="text-sm text-slate-500">
-          Writing Assessment · {datos.modulo} · {datos.minutos} min · {porRevisar} to review
+          Writing Assessment · {enIngles(datos.modulo)} · {datos.minutos} min · {porRevisar} to review
         </p>
         <p className="mt-2 rounded-xl bg-peach-50 px-3 py-2 text-xs text-peach-800">
           Grade each task with the rubric. Grades are saved as drafts in the module’s Writing in the Grade matrix: nothing is published until you publish it there.
