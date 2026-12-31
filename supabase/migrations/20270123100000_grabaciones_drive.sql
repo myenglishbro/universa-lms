@@ -1,5 +1,5 @@
--- Grabaciones subidas a Google Drive desde «New lesson», y la regla: toda grabación nueva va ligada a una clase.
--- APLICAR JUNTO con la web: la versión anterior del formulario dejaba publicar grabaciones sin clase.
+-- Grabaciones subidas a Google Drive desde «New lesson». Un video subido así va ligado a una clase del calendario;
+-- los enlaces pegados a mano funcionan como siempre.
 
 -- Carpetas creadas en Drive por la plataforma: 'raiz' (Grabaciones) y una por salón (clave = id del salón).
 create table public.drive_carpetas (
@@ -62,8 +62,8 @@ begin
   if v_sesion is not null and not exists (select 1 from public.salon_sesiones where id = v_sesion and salon_id = v_sec.salon_id) then
     raise exception 'La sesión elegida no pertenece a este salón';
   end if;
-  -- Las grabaciones antiguas sin clase se pueden seguir editando tal como están.
-  if v_tipo = 'grabacion' and v_sesion is null and (p_id is null or v_l.tipo <> 'grabacion' or v_l.sesion_id is not null) then
+  -- Solo los videos subidos desde la plataforma exigen clase (cuentan en pendientes, supervisión y revisión de pagos).
+  if v_sesion is null and exists (select 1 from public.grabacion_subidas g where v_url = 'https://drive.google.com/file/d/' || g.archivo_id || '/view') then
     raise exception 'Elige la clase del calendario a la que pertenece la grabación';
   end if;
 

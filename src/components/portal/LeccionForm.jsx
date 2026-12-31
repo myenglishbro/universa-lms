@@ -20,6 +20,7 @@ export default function LeccionForm({ leccion, sesiones = [], subir, onSave, onC
   const [tocado, setTocado] = useState(false)
   const [tipoManual, setTipoManual] = useState(Boolean(leccion))
   const [subiendo, setSubiendo] = useState(false)
+  const [urlSubida, setUrlSubida] = useState('')
   const cambiar = (e) => setV({ ...v, [e.target.name]: e.target.value })
   // Al pegar el enlace el tipo se elige solo (PDF de Drive → documento, YouTube o Vimeo → video, otro sitio → enlace); se puede cambiar a mano.
   const cambiarUrl = (e) => {
@@ -37,9 +38,8 @@ export default function LeccionForm({ leccion, sesiones = [], subir, onSave, onC
   const prov = v.url.trim() ? proveedorDe(v.url.trim()) : null
   const sePuedeVer = prov && !errorEnlace && Boolean(incrustarDe({ url: v.url.trim(), proveedor: prov }))
 
-  // Toda grabación nueva va ligada a una clase; las antiguas sin clase se editan como están.
-  const grabacionSinClaseAntigua = leccion?.tipo === 'grabacion' && !leccion.sesionId
-  const exigeClase = v.tipo === 'grabacion' && !grabacionSinClaseAntigua
+  // Solo el video recién subido exige clase; un enlace pegado funciona como siempre. El servidor valida lo mismo.
+  const exigeClase = Boolean(urlSubida) && v.url.trim() === urlSubida
   // Mientras sube no se cierra la ventana: se perdería lo avanzado. Para salir está «Cancel upload».
   const cerrar = () => !subiendo && onClose()
 
@@ -69,7 +69,7 @@ export default function LeccionForm({ leccion, sesiones = [], subir, onSave, onC
           <SubirGrabacion
             falta={!v.titulo.trim() ? 'Write the title first: it names the video.' : !v.sesionId ? 'Choose the calendar class first (below).' : ''}
             subir={(opciones) => subir({ ...opciones, sesionId: v.sesionId, titulo: v.titulo.trim() })}
-            onListo={(url) => setV((actual) => ({ ...actual, url }))}
+            onListo={(url) => { setUrlSubida(url); setV((actual) => ({ ...actual, url })) }}
             onOcupado={setSubiendo}
           />
         )}
@@ -93,14 +93,14 @@ export default function LeccionForm({ leccion, sesiones = [], subir, onSave, onC
         )}
         <Field label="Resource type" name="tipo" value={v.tipo} onChange={cambiarTipo} options={tiposRecurso.map((t) => ({ value: t.value, label: t.label }))} hint={`Chosen automatically from the link. ${ayuda}.`} />
         <Field label="Description (optional)" name="descripcion" as="textarea" rows="2" value={v.descripcion} onChange={cambiar} />
-        {(sesiones.length > 0 || exigeClase) && (
+        {(sesiones.length > 0 || Boolean(subir)) && (
           <Field
             label={exigeClase ? 'Calendar class' : 'Calendar class (optional)'}
             name="sesionId"
             value={v.sesionId}
             onChange={cambiar}
             options={[
-              { value: '', label: exigeClase ? (sesiones.length ? 'Choose the class…' : 'This course has no classes yet') : 'Sin vincular' },
+              { value: '', label: exigeClase ? 'Choose the class…' : 'Sin vincular' },
               ...sesiones.map((s) => ({ value: s.id, label: `${formatFecha(s.fecha)} · ${s.hora_inicio.slice(0, 5)}–${s.hora_fin.slice(0, 5)}` })),
             ]}
           />
