@@ -37,7 +37,7 @@ export function PorAtender({ alertas, onIr, aviso = '' }) {
   return (
     <section id="por-atender" aria-label="To review" className="mb-5 rounded-2xl border border-peach-200 bg-peach-50/60">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-        <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
+        <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-left text-base">
           <Icon name="alert" className="h-4 w-4 shrink-0 text-peach-700" />
           <span className="shrink-0 font-semibold text-slate-900">To review ({alertas.length})</span>
           {!abierto && (
@@ -48,14 +48,14 @@ export function PorAtender({ alertas, onIr, aviso = '' }) {
           )}
           <Icon name="back" className={`ml-auto h-4 w-4 shrink-0 text-peach-700 transition-transform ${abierto ? 'rotate-90' : '-rotate-90'}`} />
         </button>
-        <button type="button" onClick={() => onIr(alertas[0].ir)} className="rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700">
+        <button type="button" onClick={() => onIr(alertas[0].ir)} className="min-h-10 rounded-full bg-brand-600 px-5 py-1.5 text-sm font-semibold text-white transition hover:bg-brand-700">
           {alertas[0].ir === 'asistencia' ? 'Record now' : 'Review'}
         </button>
         {aviso && (
           <button
             type="button"
             onClick={copiar}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1 text-xs font-medium text-peach-700 ring-1 ring-inset ring-peach-200 hover:bg-peach-50"
+            className="inline-flex items-center min-h-10 gap-1.5 rounded-full bg-white px-4 py-1 text-sm font-medium text-peach-700 ring-1 ring-inset ring-peach-200 hover:bg-peach-50"
           >
             <Icon name={copiado ? 'check' : 'copy'} className="h-3.5 w-3.5" /> {copiado ? 'Message copied' : 'Copy notice for the teacher'}
           </button>

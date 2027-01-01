@@ -58,7 +58,7 @@ function AvisoAyuda({ onVer }) {
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
         <Icon name="info" className="h-5 w-5" />
       </span>
-      <p className="min-w-0 flex-1 text-sm text-brand-900">
+      <p className="min-w-0 flex-1 basis-56 text-sm text-brand-900">
         <strong className="font-semibold">New here?</strong> Read the short guides to learn how the platform works. You can find them any time in <strong className="font-semibold">Help</strong>, in the menu.
       </p>
       <button type="button" onClick={() => cerrar(true)} className="rounded-xl bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">

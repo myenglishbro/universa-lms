@@ -6,6 +6,7 @@ import Icon from '../components/ui/Icon'
 import CerrarCicloModal from '../components/archivo/CerrarCicloModal'
 import AsignacionDocentes, { porAsignar } from '../components/salones/AsignacionDocentes'
 import SalonDetalle from '../components/salones/SalonDetalle'
+import BannerSalon from '../components/salones/BannerSalon'
 import ImportarSalonesModal from '../components/salones/ImportarSalonesModal'
 import RespaldoSalonesModal from '../components/salones/RespaldoSalonesModal'
 import SalonForm from '../components/salones/SalonForm'
@@ -13,6 +14,7 @@ import SalonesAgrupados from '../components/salones/SalonesAgrupados'
 import SalonesTabla from '../components/salones/SalonesTabla'
 import { descargarCompendio } from '../services/compendio'
 import { coloresDeNiveles } from '../lib/coloresNivel'
+import { nivelEnIngles } from '../lib/textos'
 import FranjaAtencion from '../components/salones/FranjaAtencion'
 import { SIN_NIVEL, coincideNivel, estados, proximoAFinalizar } from '../lib/salones'
 
@@ -28,7 +30,7 @@ function Segmentado({ etiqueta, valor, onCambiar, opciones }) {
             type="button"
             aria-pressed={activo}
             onClick={() => onCambiar(o.value)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-11 rounded-lg px-4 py-1.5 text-sm transition-colors ${
               activo ? 'bg-white font-semibold text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -125,48 +127,31 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
         />
       ) : (
         <>
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm">
-                <Icon name="building" className="h-6 w-6" />
-              </span>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Group classrooms</h1>
-                <p className="mt-0.5 text-sm text-slate-500">Progress, teacher and pending items for each classroom</p>
-              </div>
-            </div>
-            {puedeEditar && (
-              <div className="flex flex-wrap items-center gap-2">
-                {nPorAsignar > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setAsignando(true)}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-peach-50 px-4 py-2 text-sm font-semibold text-peach-700 ring-1 ring-inset ring-peach-200 transition hover:bg-peach-100"
-                  >
-                    <Icon name="teacher" className="h-4 w-4" /> Unassigned
-                    <span className="rounded-full bg-peach-700 px-2 py-0.5 text-xs text-white">{nPorAsignar}</span>
-                  </button>
-                )}
+          <BannerSalon
+            titulo="Group classrooms"
+            acciones={
+              puedeEditar && (
+              <>
                 <div className="relative">
                   <button
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded={menuMas}
                     onClick={() => setMenuMas((v) => !v)}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-brand-300 hover:text-brand-700"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-full border border-brand-200 bg-white px-5 py-2 text-base font-semibold text-slate-600 transition hover:border-brand-300 hover:text-brand-700"
                   >
                     More actions <Icon name="down" className="h-4 w-4" />
                   </button>
                   {menuMas && (
                     <>
                       <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 cursor-default" onClick={() => setMenuMas(false)} />
-                      <div role="menu" className="absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                      <div role="menu" className="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg">
                         <button
                           role="menuitem"
                           type="button"
                           disabled={cargando || Boolean(error)}
                           onClick={() => { setMenuMas(false); setImportando(true) }}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-brand-50 disabled:opacity-50"
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-base text-slate-700 hover:bg-brand-50 disabled:opacity-50"
                         >
                           <Icon name="up" className="h-4 w-4 text-brand-600" /> Import classrooms (JSON)
                         </button>
@@ -175,7 +160,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                           type="button"
                           disabled={cargando || Boolean(error) || estudiantes?.cargando}
                           onClick={() => { setMenuMas(false); setRespaldando(true) }}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-brand-50 disabled:opacity-50"
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-base text-slate-700 hover:bg-brand-50 disabled:opacity-50"
                         >
                           <Icon name="doc" className="h-4 w-4 text-brand-600" /> Back up classrooms (Excel)
                         </button>
@@ -184,7 +169,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                             role="menuitem"
                             type="button"
                             onClick={() => { setMenuMas(false); setCerrandoCiclo(true) }}
-                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-brand-50"
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-base text-slate-700 hover:bg-brand-50"
                           >
                             <Icon name="box" className="h-4 w-4 text-brand-600" /> Close cycle
                             <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{finalizados.length}</span>
@@ -194,15 +179,19 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                     </>
                   )}
                 </div>
-                <Button onClick={() => setForm({ salon: null })} disabled={cargando || Boolean(error)}>
+                <Button className="min-h-12 text-base" onClick={() => setForm({ salon: null })} disabled={cargando || Boolean(error)}>
                   <Icon name="plus" className="h-4 w-4" /> New classroom
                 </Button>
-              </div>
-            )}
-          </header>
+              </>
+              )
+            }
+          >
+            <p className="text-slate-600">Progress, teacher and pending items for each classroom</p>
+          </BannerSalon>
 
-          {!cargando && !error && salones.length > 0 && <FranjaAtencion grupos={GRUPOS_ATENCION} activo={foco} onElegir={setFoco} />}
+          {!cargando && !error && salones.length > 0 && <FranjaAtencion grupos={GRUPOS_ATENCION} activo={foco} onElegir={setFoco} acciones={puedeEditar && nPorAsignar > 0 ? { sin_docente: { texto: nPorAsignar === 1 ? 'Assign teacher' : `Assign teachers (${nPorAsignar})`, onClick: () => setAsignando(true) } } : {}} />}
 
+          <div className="salon-panel">
           <Card>
             <div className="flex flex-wrap items-center gap-3 border-b border-brand-100 p-4">
               {!cargando && !error && salones.length > 0 && (
@@ -216,14 +205,14 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                   ]}
                 />
               )}
-              <div className="relative min-w-48 flex-1 sm:max-w-xs">
-                <Icon name="search" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <div className="relative min-w-48 flex-1 sm:max-w-md">
+                <Icon name="search" className="absolute left-3 top-4 h-4 w-4 text-slate-400" />
                 <input
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                   placeholder="Search by name, code or teacher"
                   aria-label="Search classrooms"
-                  className={`${inputClass} pl-9`}
+                  className={`${inputClass} min-h-12 pl-9`}
                 />
               </div>
               <div className="ml-auto flex items-center gap-2">
@@ -234,7 +223,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                       aria-haspopup="dialog"
                       aria-expanded={verFiltros}
                       onClick={() => setVerFiltros((v) => !v)}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-brand-300 hover:text-brand-700"
+                      className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-brand-300 hover:text-brand-700"
                     >
                       <Icon name="filter" className="h-4 w-4" /> Filters
                       {nFiltros > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs font-bold text-white">{nFiltros}</span>}
@@ -262,7 +251,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                               <option value="">All levels ({sinNivel.length})</option>
                               {niveles.map((n) => (
                                 <option key={n.id} value={n.id}>
-                                  {n.nombre} ({sinNivel.filter((s) => s.nivelId === n.id).length})
+                                  {nivelEnIngles(n.nombre)} ({sinNivel.filter((s) => s.nivelId === n.id).length})
                                 </option>
                               ))}
                               <option value={SIN_NIVEL}>No level ({sinNivel.filter((s) => !s.nivelId).length})</option>
@@ -283,7 +272,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
                       type="button"
                       aria-pressed={vista === v}
                       onClick={() => setVista(v)}
-                      className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${vista === v ? 'bg-white font-semibold text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                      className={`min-h-11 rounded-lg px-4 py-1.5 text-sm transition-colors ${vista === v ? 'bg-white font-semibold text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
                     >
                       {t}
                     </button>
@@ -292,7 +281,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
               </div>
             </div>
 
-            {!cargando && !error && salones.length > 0 && (
+            {!cargando && !error && salones.length > 0 && (tipo || estado || nivel || texto || foco) && (
               <div className="flex flex-wrap items-center gap-3 border-b border-brand-100 px-4 py-2 text-sm text-slate-500">
                 <span>
                   {visibles.length} {visibles.length === 1 ? 'classroom' : 'classrooms'}
@@ -338,6 +327,7 @@ export default function Salones({ data, estudiantes, puedeEditar, salonId = null
               ))
             )}
           </Card>
+          </div>
         </>
       )}
 

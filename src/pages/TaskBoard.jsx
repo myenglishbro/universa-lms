@@ -10,7 +10,7 @@ import Card from '../components/ui/Card'
 import Field, { inputClass } from '../components/ui/Field'
 import Icon from '../components/ui/Icon'
 import Modal from '../components/ui/Modal'
-import PageHeader from '../components/ui/PageHeader'
+import BannerSalon from '../components/salones/BannerSalon'
 import Tabs from '../components/ui/Tabs'
 import useCarga from '../hooks/useCarga'
 import { AREAS, ESTADOS, PRIORIDADES, TIPOS, agruparNotificaciones, equiposDe, etiquetaArea, filtrarTickets, nombreCorto, resumenAtencion, textoNotificacion, urgentesAbiertos } from '../lib/tickets'
@@ -168,25 +168,24 @@ export default function TaskBoard({ miId, notif }) {
 
   return (
     <div>
-      <PageHeader
-        title="Task Board"
-        description="Who is doing what, and what is next."
-        action={
-          <div className="relative flex items-center gap-2">
-            <button type="button" onClick={() => setCampana((v) => !v)} aria-label={`Notifications (${notif.pendientes} unread)`} aria-expanded={campana} className="relative flex h-10 w-10 items-center justify-center rounded-full border border-brand-200 bg-white text-brand-700 hover:bg-brand-50">
-              <Icon name="alert" className="h-5 w-5" />
+      <BannerSalon
+        titulo="Task Board"
+        acciones={
+          <div className="relative flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setCampana((v) => !v)} aria-label={`Notifications (${notif.pendientes} unread)`} aria-expanded={campana} className="relative inline-flex min-h-11 items-center gap-2 rounded-full border border-brand-200 bg-white px-4 text-base font-semibold text-brand-700 hover:bg-brand-50">
+              <Icon name="alert" className="h-5 w-5" /> Notifications
               {notif.pendientes > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-peach-500 px-1.5 text-center text-xs font-semibold text-brand-900">{notif.pendientes}</span>}
             </button>
             {esAdmin && (
-              <Button variant="secondary" onClick={() => setVerEquipos(true)}>
+              <Button variant="secondary" className="min-h-11 text-base" onClick={() => setVerEquipos(true)}>
                 <Icon name="users" className="h-4 w-4" /> Teams
               </Button>
             )}
-            <Button onClick={() => setNuevo(true)}>
+            <Button className="min-h-11 text-base" onClick={() => setNuevo(true)}>
               <Icon name="plus" className="h-4 w-4" /> New ticket
             </Button>
             {campana && (
-              <Card className="absolute right-0 top-12 z-20 w-80 max-w-[85vw] p-3 shadow-lg">
+              <Card className="absolute left-0 top-14 z-40 sm:left-auto sm:right-0 w-80 max-w-[85vw] p-3 shadow-lg">
                 <div className="mb-2 flex items-center justify-between">
                   <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
                   {notif.pendientes > 0 && (
@@ -210,22 +209,24 @@ export default function TaskBoard({ miId, notif }) {
             )}
           </div>
         }
-      />
+      >
+        <p className="text-slate-600">Who is doing what, and what is next.</p>
+      </BannerSalon>
 
       {/* Fila 1: modo, búsqueda y filtros. Fila 2: vistas. Los filtros se abren solo cuando se necesitan. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Layout">
+      <div className="vidrio mb-3 flex flex-wrap items-center gap-3 rounded-2xl p-3">
+        <div className="flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Layout">
           {[['tablero', 'Board'], ['calendario', 'Calendar']].map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={modo === id} onClick={() => setModo(id)} className={`rounded-md px-3.5 py-1.5 text-sm font-medium ${modo === id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+            <button key={id} type="button" role="tab" aria-selected={modo === id} onClick={() => setModo(id)} className={`rounded-lg px-5 py-2 text-base font-semibold ${modo === id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
               {label}
             </button>
           ))}
         </div>
-        <div className="relative min-w-40 flex-1 sm:max-w-xs">
+        <div className="relative min-w-52 flex-1">
           <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input type="search" aria-label="Search by title or code" placeholder="Search tickets…" className={inputClass} style={{ paddingLeft: '2.25rem' }} value={filtros.texto} onChange={setF('texto')} />
+          <input type="search" aria-label="Search by title or code" placeholder="Search tickets…" className={`${inputClass} min-h-11 !text-base`} style={{ paddingLeft: '2.25rem' }} value={filtros.texto} onChange={setF('texto')} />
         </div>
-        <button type="button" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium ${verFiltros || nFiltros > 0 ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>
+        <button type="button" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-base font-semibold ${verFiltros || nFiltros > 0 ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>
           <Icon name="filter" className="h-4 w-4" /> Filters
           {nFiltros > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[11px] font-semibold text-white">{nFiltros}</span>}
         </button>
@@ -263,6 +264,7 @@ export default function TaskBoard({ miId, notif }) {
 
       <div className="mb-3">
         <Tabs
+          grande
           etiqueta="Views"
           activa={vista}
           onCambiar={(id) => {
@@ -275,10 +277,10 @@ export default function TaskBoard({ miId, notif }) {
       </div>
 
       {hayResumen && vista === 'atencion' && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs" aria-label="What needs your attention">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" aria-label="What needs your attention">
           <span className="font-semibold text-slate-500">Filter:</span>
           {MOTIVOS.filter((m) => resumen[m.id] > 0).map((m) => (
-            <button key={m.id} type="button" onClick={() => irAMotivo(m.id)} aria-pressed={vista === 'atencion' && motivo === m.id} className={`rounded-full px-2.5 py-1 font-semibold transition hover:opacity-80 ${m.color} ${vista === 'atencion' && motivo === m.id ? 'ring-2 ring-brand-400 ring-offset-1' : ''}`}>
+            <button key={m.id} type="button" onClick={() => irAMotivo(m.id)} aria-pressed={vista === 'atencion' && motivo === m.id} className={`rounded-full px-4 py-2 font-semibold transition hover:opacity-80 ${m.color} ${vista === 'atencion' && motivo === m.id ? 'ring-2 ring-brand-400 ring-offset-1' : ''}`}>
               {m.texto(resumen[m.id])}
             </button>
           ))}

@@ -9,7 +9,7 @@ const formatoFecha = (f) => new Date(`${f}T00:00:00`).toLocaleDateString('en-US'
 function Responsable({ id, nombre }) {
   if (!id)
     return (
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-peach-700">
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm text-peach-700">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-peach-500 bg-peach-50">
           <Icon name="user" className="h-3.5 w-3.5" />
         </span>
@@ -18,7 +18,7 @@ function Responsable({ id, nombre }) {
     )
   const n = nombreCorto(nombre(id))
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-700" title={nombre(id)}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700" title={nombre(id)}>
       <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold uppercase ${colorAvatar(n)}`}>{n.charAt(0)}</span>
       <span className="truncate">{n}</span>
     </span>
@@ -30,7 +30,7 @@ function Responsables({ ids, nombre }) {
   if (ids.length <= 1) return <Responsable id={ids[0]} nombre={nombre} />
   const todos = ids.map((id) => nombre(id) ?? '').join(', ')
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-700" title={todos}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700" title={todos}>
       <span className="flex -space-x-1.5">
         {ids.slice(0, 3).map((id) => {
           const n = nombreCorto(nombre(id))
@@ -78,7 +78,7 @@ function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, no
   return (
     <div
       style={flotante ? undefined : { animationDelay: `${Math.min(indice, 8) * 30}ms` }}
-      className={`group relative w-full overflow-hidden rounded-2xl bg-white p-3.5 text-left transition duration-200 ${
+      className={`group relative w-full overflow-hidden rounded-2xl bg-white p-4 text-left transition duration-200 ${
         flotante
           ? 'rotate-2 scale-105 shadow-2xl ring-2 ring-brand-300'
           : 'tk-in shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)] hover:ring-slate-900/10 active:scale-[0.985]'
@@ -92,9 +92,9 @@ function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, no
         </span>
       )}
 
-      <p className={`line-clamp-3 pr-5 text-[14px] font-semibold leading-snug text-slate-900 ${hecho ? 'line-through decoration-slate-300' : ''}`}>{ticket.titulo}</p>
+      <p className={`line-clamp-3 pr-5 text-[17px] font-bold leading-snug text-slate-900 ${hecho ? 'line-through decoration-slate-300' : ''}`}>{ticket.titulo}</p>
 
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
         <span className="font-semibold">{ticket.codigo}</span>
         {area && (
           <span className="inline-flex items-center gap-1" title={area.label}>
@@ -108,16 +108,16 @@ function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, no
         {parado && <span className="font-medium text-peach-700" title="No activity on this ticket">Stalled {diasSinMovimiento(ticket)}d</span>}
       </p>
 
-      {ticket.descripcion && !hecho && <p className="mt-2 line-clamp-3 whitespace-pre-line break-words text-xs leading-relaxed text-slate-600">{ticket.descripcion}</p>}
-      {urgente && ticket.motivo_urgencia && <p className="mt-2 line-clamp-2 text-xs font-medium text-rose-700">{ticket.motivo_urgencia}</p>}
+      {ticket.descripcion && !hecho && <p className="mt-2 line-clamp-2 whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">{ticket.descripcion}</p>}
+      {urgente && ticket.motivo_urgencia && <p className="mt-2 line-clamp-2 text-sm font-semibold text-rose-700">{ticket.motivo_urgencia}</p>}
       {ticket.proximo_paso && !hecho && (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-600" title="Next step">
+        <p className="mt-2 flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm text-slate-700" title="Next step">
           <Icon name="play" className="mt-0.5 h-3 w-3 shrink-0 text-brand-500" />
           <span className="line-clamp-2">{ticket.proximo_paso}</span>
         </p>
       )}
 
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           {ticket.equipo && areaDe(ticket.equipo) && (
             <span className="inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700" title={`${areaDe(ticket.equipo).label} team${ticket.tomado_por ? ` · taken by ${ticket.tomado_por}` : ''}`}>
@@ -127,7 +127,7 @@ function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, no
           )}
           {responsablesDe(ticket).length > 0 ? <Responsables ids={responsablesDe(ticket)} nombre={nombre} /> : !ticket.equipo && <Responsable id={null} nombre={nombre} />}
         </span>
-        <span className="flex shrink-0 items-center gap-2 text-[11px] text-slate-400">
+        <span className="ml-auto flex shrink-0 items-center gap-2 text-[13px] text-slate-500">
           {lista.total > 0 && <Anillo hechos={lista.hechos} total={lista.total} completo={lista.completo} />}
           {ticket.n_comentarios > 0 &&
             (sinLeer > 0 ? (
@@ -161,9 +161,9 @@ function Tarjeta({ ticket, nombre, flotante = false, onCompletar, indice = 0, no
             setListo(true)
             setTimeout(() => onCompletar(ticket.id, hecho ? 'pendiente' : 'realizado'), 220)
           }}
-          className={`absolute right-2.5 top-8 flex h-7 w-7 items-center justify-center rounded-full border text-slate-300 opacity-0 transition duration-200 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 focus:opacity-100 focus-visible:ring-2 focus-visible:ring-emerald-400 group-hover:opacity-100 ${listo ? 'tk-pop border-emerald-500 bg-emerald-500 text-white opacity-100' : 'border-slate-200 bg-white'}`}
+          className={`mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition duration-200 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-400 ${listo ? 'tk-pop border-emerald-500 bg-emerald-500 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
         >
-          <Icon name={hecho ? 'back' : 'check'} className="h-4 w-4" />
+          <Icon name={hecho ? 'back' : 'check'} className="h-4 w-4" /> {hecho ? 'Reopen' : 'Mark as done'}
         </button>
       )}
     </div>
@@ -202,13 +202,13 @@ function Columna({ estado, tickets, nombre, onAbrir, onCompletar, arrastrando, v
   const restantes = tickets.length - mostrados.length
   const atrasados = tickets.filter((t) => vencido(t)).length
   return (
-    <section aria-label={estado.label} className={`${visibleEnMovil ? 'flex' : 'hidden'} min-w-0 flex-col rounded-3xl bg-slate-100/60 p-2.5 lg:flex lg:flex-1`}>
-      <h2 className="flex items-center gap-2 px-2 pb-2 pt-1.5 text-[13px] font-semibold text-slate-700">
-        <span className={`h-2 w-2 rounded-full ${e.punto}`} />
+    <section aria-label={estado.label} className={`${visibleEnMovil ? 'flex' : 'hidden'} vidrio min-w-0 flex-col overflow-hidden rounded-3xl p-2.5 lg:flex lg:flex-1`}>
+      <span aria-hidden="true" className={`-mx-2.5 -mt-2.5 mb-2 block h-1.5 ${e.punto}`} />
+      <h2 className="flex items-center gap-2 px-2 pb-2 pt-1 text-lg font-bold text-ink">
         {estado.label}
-        <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-500 shadow-sm">{tickets.length}</span>
+        <span className="rounded-full bg-white px-2.5 py-0.5 text-sm font-bold tabular-nums text-slate-600 shadow-sm">{tickets.length}</span>
         {atrasados > 0 && (
-          <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600" title={`${atrasados} overdue`}>
+          <span className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-rose-600" title={`${atrasados} overdue`}>
             <Icon name="alert" className="h-3 w-3" /> {atrasados} overdue
           </span>
         )}
@@ -223,7 +223,7 @@ function Columna({ estado, tickets, nombre, onAbrir, onCompletar, arrastrando, v
           <TarjetaArrastrable key={t.id} ticket={t} nombre={nombre} onAbrir={onAbrir} onCompletar={onCompletar} indice={i} novedad={novedades[t.id]} />
         ))}
         {tickets.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-slate-300/80 px-2 py-8 text-center text-xs text-slate-400">{arrastrando ? `Drop here to move to “${estado.label}”` : 'Nothing here'}</p>
+          <p className="rounded-2xl border border-dashed border-slate-300/80 px-2 py-10 text-center text-sm text-slate-500">{arrastrando ? `Drop here to move to “${estado.label}”` : 'Nothing here'}</p>
         )}
         {restantes > 0 && (
           <button type="button" onClick={() => setLimite((l) => l + LOTE)} className="w-full rounded-xl border border-dashed border-slate-300 bg-white/70 py-2 text-xs font-semibold text-brand-700 hover:bg-white">
@@ -259,7 +259,7 @@ export default function TicketTablero({ tickets, nombre, onAbrir, onMover, noved
           const on = movil === e.value
           const n = tickets.filter((t) => t.estado === e.value).length
           return (
-            <button key={e.value} type="button" role="tab" aria-selected={on} onClick={() => setMovil(e.value)} className={`flex flex-col items-center rounded-lg px-1 py-1.5 text-[11px] font-semibold leading-tight ${on ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`}>
+            <button key={e.value} type="button" role="tab" aria-selected={on} onClick={() => setMovil(e.value)} className={`flex flex-col items-center rounded-lg px-1 py-2.5 text-[13px] font-semibold leading-tight ${on ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`}>
               <span className="flex items-center gap-1">
                 <span className={`h-2 w-2 rounded-full ${ESTILO_ESTADO[e.value].punto}`} /> {n}
               </span>

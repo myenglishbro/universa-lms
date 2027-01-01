@@ -1,4 +1,5 @@
 import Avatar from '../ui/Avatar'
+import { nivelEnIngles } from '../../lib/textos'
 import Button from '../ui/Button'
 import useFotosDocentes from '../../hooks/useFotosDocentes'
 import Badge from '../ui/Badge'
@@ -43,7 +44,7 @@ export default function SalonesTabla({ salones, colorDe = () => SIN_COLOR, puede
                 </div>
               </td>
               <td data-label="Academic level" className="px-4 py-2.5">
-                <div>{s.nivel ? <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${colorDe(s.nivelId).chip}`}>{s.nivel}</span> : <span className="text-peach-700">No level assigned</span>}</div>
+                <div>{s.nivel ? <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${colorDe(s.nivelId).chip}`}>{nivelEnIngles(s.nivel)}</span> : <span className="text-peach-700">No level assigned</span>}</div>
                 {s.curso && <div className="text-xs text-slate-500">{s.curso}</div>}
                 {s.plan && (
                   <div className="text-xs text-slate-500">

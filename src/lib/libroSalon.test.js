@@ -10,6 +10,11 @@ test('sin módulos usa el ciclo del salón (el 0 cuenta)', () => {
   assert.equal(libroDe([], 1, 0).titulo, 'World English Intro')
 })
 test('sin ciclo o sin libro definido no se muestra nada', () => {
-  assert.equal(libroDe([], 1, null), null)
+  assert.equal(libroDe([], 1, null).titulo, 'World English Intro')
+  assert.equal(libroDe([], null, null), null)
   assert.equal(libroDe([], 7, 12), null)
+})
+
+test('un salón C5 usa World English 3 aunque sus módulos digan ciclo 7', () => {
+  assert.equal(libroDe([{ ciclo: 7, actual: true, unidades: ['Unit 1'] }], 4, 5).titulo, 'World English 3')
 })

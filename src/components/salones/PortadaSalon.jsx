@@ -23,12 +23,12 @@ const nombrePropio = (n) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^
 function Panel({ titulo, nota, onVerTodo, children }) {
   return (
     <section className={`${TARJETA} self-start overflow-hidden`}>
-      <h2 className="flex items-center justify-between border-b border-white/80 px-5 py-3 text-sm font-bold text-ink">
+      <h2 className="flex items-center justify-between border-b border-white/80 px-6 py-4 text-lg font-bold text-ink">
         <span>
           {titulo}
-          {nota && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">{nota}</span>}
+          {nota && <span className="ml-2 rounded-full bg-brand-100 px-2.5 py-0.5 text-sm font-semibold text-brand-700">{nota}</span>}
         </span>
-        <button type="button" onClick={onVerTodo} className="text-xs font-semibold text-brand-600 hover:underline">
+        <button type="button" onClick={onVerTodo} className="min-h-10 rounded-full px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">
           See all
         </button>
       </h2>
@@ -36,22 +36,30 @@ function Panel({ titulo, nota, onVerTodo, children }) {
     </section>
   )
 }
-const Vacio = ({ children }) => <p className="px-5 py-6 text-center text-sm text-slate-500">{children}</p>
+const Vacio = ({ children }) => <p className="px-5 py-10 text-center text-base text-slate-600">{children}</p>
 
-const Cifra = ({ titulo, valor, detalle, fuerte }) => (
-  <span className="block">
-    <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">{titulo}</span>
-    <span className={`mt-0.5 block font-bold tabular-nums text-ink ${fuerte ? 'text-2xl leading-7' : 'text-base leading-7'}`}>
-      {valor}
-      {detalle && <span className="ml-2 text-xs font-medium text-slate-400">{detalle}</span>}
-    </span>
-  </span>
-)
+// Tarjeta de un dato: icono, nombre y el valor en grande.
+function Dato({ icono, tono, titulo, valor, detalle, onClick, children }) {
+  const Raiz = onClick ? 'button' : 'div'
+  return (
+    <Raiz type={onClick ? 'button' : undefined} onClick={onClick} title={onClick ? 'Open calendar' : undefined} className={`${TARJETA} flex flex-col p-5 text-left ${onClick ? 'transition hover:-translate-y-0.5' : ''}`}>
+      <span className="flex items-center gap-3 text-base font-semibold text-slate-600">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tono}`}>
+          <Icon name={icono} className="h-5 w-5" />
+        </span>
+        {titulo}
+      </span>
+      <span className="mt-4 block text-2xl font-extrabold leading-tight tracking-tight tabular-nums text-ink xl:text-3xl">{valor}</span>
+      {detalle && <span className="mt-1 block text-sm text-slate-600">{detalle}</span>}
+      {children}
+    </Raiz>
+  )
+}
 
 // Ruta del curso en una franja: hecho (✓), actual resaltado y por venir. Las unidades del actual se ven; las demás, al pasar el cursor.
 export function LineaModulos({ modulos, actual }) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5">
+    <ol className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
       {modulos.map((m, i) => {
         const hecho = actual >= 0 && i < actual
         const ahora = i === actual
@@ -59,11 +67,11 @@ export function LineaModulos({ modulos, actual }) {
         return (
           <li key={m.evaluacion_id} aria-current={ahora ? 'step' : undefined} title={`${unidades} · ${ahora ? 'In progress' : hecho ? 'Done' : 'Upcoming'}`} className={`flex items-center gap-3 ${i < modulos.length - 1 ? 'sm:flex-1' : ''}`}>
             <span className="flex items-center gap-2 whitespace-nowrap">
-              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${hecho || ahora ? 'bg-brand-600 text-white' : 'border border-brand-100 text-slate-400'} ${ahora ? 'ring-4 ring-brand-100' : ''}`}>
-                {hecho ? <Icon name="check" className="h-3 w-3" /> : i + 1}
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${hecho || ahora ? 'bg-brand-600 text-white' : 'border border-brand-100 text-slate-400'} ${ahora ? 'ring-4 ring-brand-100' : ''}`}>
+                {hecho ? <Icon name="check" className="h-4 w-4" /> : i + 1}
               </span>
-              <span className={`text-xs ${ahora ? 'font-bold text-ink' : hecho ? 'font-medium text-ink' : 'text-slate-400'}`}>{m.modulo}</span>
-              {ahora && <span className="text-xs text-slate-500">{unidades}</span>}
+              <span className={`text-base ${ahora ? 'font-bold text-ink' : hecho ? 'font-medium text-ink' : 'text-slate-400'}`}>{m.modulo}</span>
+              {ahora && <span className="text-sm text-slate-600">{unidades}</span>}
             </span>
             {i < modulos.length - 1 && <span aria-hidden="true" className={`hidden h-0.5 min-w-4 flex-1 rounded-full sm:block ${hecho ? 'bg-brand-600' : 'bg-brand-100'}`} />}
           </li>
@@ -101,26 +109,29 @@ export default function PortadaSalon({ salon, fin, avance, onIr, puedeEditar = f
   return (
     <div className="space-y-6">
       {rapida && <VentanaGrabacion salonId={salon.id} pendientes={pendientes} sesionInicial={rapida} onClose={() => setRapida(null)} onCambio={grabadas.recargar} />}
-      <section className={TARJETA}>
-        <div className="grid grid-cols-2 items-center gap-y-4 px-6 pt-5 sm:flex sm:flex-wrap sm:divide-x sm:divide-brand-200/50">
-          <Libro libro={libro} className="col-span-2 sm:mr-auto sm:!border-0 sm:pr-8" />
-          <button type="button" onClick={() => onIr('calendario')} title="Open calendar" className="text-left sm:px-8">
-            <Cifra fuerte titulo="Course progress" valor={avance.pct == null ? '—' : `${Math.round(avance.pct)}%`} detalle={avance.texto} />
-          </button>
-          <div className="sm:px-8">
-            <Cifra titulo="Next class" valor={proxima ? `${proxima.fecha === hoy ? 'Today' : formatFecha(proxima.fecha)} · ${hora(proxima.hora_inicio)}` : '—'} />
+      <div className={`grid gap-4 sm:grid-cols-2 ${libro ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+        {libro && (
+          <div className={`${TARJETA} flex items-center bg-gradient-to-br p-5`}>
+            <Libro libro={libro} grande />
           </div>
-          <div className="sm:px-8">
-            <Cifra titulo="Estimated end" valor={formatFecha(fin)} detalle={salon.estado === 'en_curso' && salon.fechaFin ? textoFin(salon) : ''} />
-          </div>
-        </div>
-        <div className="mx-6 mt-4 h-2 overflow-hidden rounded-full bg-white/80 shadow-inner">
-          <div className="h-full rounded-full bg-gradient-to-r from-brand-700 via-brand-500 to-sky-400" style={{ width: `${Math.min(Math.max(avance.pct ?? 0, 0), 100)}%` }} />
-        </div>
-        {modulos.length > 0 ? <LineaModulos modulos={modulos} actual={actual} /> : <div className="h-4" />}
-      </section>
+        )}
+        <Dato icono="chart" tono="bg-brand-100 text-brand-700" titulo="Course progress" valor={avance.pct == null ? '—' : `${Math.round(avance.pct)}%`} detalle={avance.texto} onClick={() => onIr('calendario')}>
+          <span className="mt-auto block pt-3">
+            <span className="block h-3 overflow-hidden rounded-full bg-brand-100">
+              <span className="block h-full rounded-full bg-gradient-to-r from-brand-700 via-brand-500 to-sky-400" style={{ width: `${Math.min(Math.max(avance.pct ?? 0, 0), 100)}%` }} />
+            </span>
+          </span>
+        </Dato>
+        <Dato icono="calendar" tono="bg-sky-100 text-sky-700" titulo="Next class" valor={proxima ? (proxima.fecha === hoy ? 'Today' : formatFecha(proxima.fecha)) : '—'} detalle={proxima ? hora(proxima.hora_inicio) : ''} />
+        <Dato icono="clock" tono="bg-peach-100 text-peach-700" titulo="Estimated end" valor={formatFecha(fin)} detalle={salon.estado === 'en_curso' && salon.fechaFin ? textoFin(salon) : ''} />
+      </div>
+      {modulos.length > 0 && (
+        <section className={TARJETA}>
+          <LineaModulos modulos={modulos} actual={actual} />
+        </section>
+      )}
 
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[1.7fr_1fr]">
         <Panel titulo="Classes that need attention" onVerTodo={() => onIr('asistencia')}>
           {clases.error ? (
             <Vacio>Could not load the classes.</Vacio>
@@ -133,27 +144,27 @@ export default function PortadaSalon({ salon, fin, avance, onIr, puedeEditar = f
               {atender.map((c) => {
                 const pendiente = c.estado_registro === 'pendiente'
                 return (
-                  <li key={c.sesion_id} className="group flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition-colors hover:bg-white/60">
-                    <span className="w-11 shrink-0 rounded-xl bg-white/80 py-1 text-center shadow-sm text-[10px] font-bold uppercase text-brand-600">
+                  <li key={c.sesion_id} className="group flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4 transition-colors hover:bg-white/60">
+                    <span className="w-16 shrink-0 rounded-2xl bg-brand-50 py-2 text-center text-xs font-bold uppercase text-brand-700 shadow-sm">
                       {mes(c.fecha)}
-                      <span className="block text-base leading-5 text-ink">{c.fecha.slice(8)}</span>
+                      <span className="block text-2xl leading-7 text-ink">{c.fecha.slice(8)}</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold">Class {c.numero}</span>
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-lg font-bold">Class {c.numero}</span>
+                      <span className="block text-sm text-slate-600">
                         {hora(c.hora_inicio)}–{hora(c.hora_fin)}
                       </span>
                     </span>
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <span className="flex items-center gap-2 rounded-full bg-peach-50 px-3 py-1 text-sm font-semibold text-peach-700">
                       <span aria-hidden="true" className={`h-2 w-2 rounded-full ${pendiente ? 'bg-peach-500' : 'bg-slate-300'}`} />
                       {[pendiente && 'No attendance', puedeSubir.has(c.sesion_id) && 'No recording'].filter(Boolean).join(' · ')}
                     </span>
                     <span className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
-                      <button type="button" onClick={() => onIr('asistencia')} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand-50 px-4 text-sm font-semibold text-brand-700 hover:bg-brand-100 sm:flex-none">
+                      <button type="button" onClick={() => onIr('asistencia')} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand-50 px-5 text-base font-semibold text-brand-700 hover:bg-brand-100 sm:flex-none">
                         <Icon name="checksquare" className="h-4 w-4" /> {pendiente ? 'Record' : 'Review'}
                       </button>
                       {puedeSubir.has(c.sesion_id) && (
-                        <button type="button" onClick={() => setRapida(c.sesion_id)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 sm:flex-none">
+                        <button type="button" onClick={() => setRapida(c.sesion_id)} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand-600 px-5 text-base font-semibold text-white hover:bg-brand-700 sm:flex-none">
                           <Icon name="camera" className="h-4 w-4" /> Upload recording
                         </button>
                       )}
@@ -177,16 +188,16 @@ export default function PortadaSalon({ salon, fin, avance, onIr, puedeEditar = f
               {matriculados.slice(0, 6).map((a) => {
                 const pct = porcentajeAsistencia({ presente: a.presentes, tardanza: a.tardanzas, ausente: a.ausentes })
                 return (
-                  <li key={a.alumno_id} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/60">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{iniciales(a.nombre)}</span>
+                  <li key={a.alumno_id} className="flex items-center gap-3 px-6 py-3.5 transition-colors hover:bg-white/60">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{iniciales(a.nombre)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium" title={nombrePropio(a.nombre)}>{nombrePropio(a.nombre)}</span>
-                      <span className="block text-xs text-slate-500">{pct == null ? 'No attendance yet' : 'Attendance'}</span>
+                      <span className="block truncate text-base font-semibold" title={nombrePropio(a.nombre)}>{nombrePropio(a.nombre)}</span>
+                      <span className="block text-sm text-slate-600">{pct == null ? 'No attendance yet' : 'Attendance'}</span>
                     </span>
-                    <span className="w-16 shrink-0 text-right">
-                      <span className={`block text-sm font-bold tabular-nums ${pct != null && pct < 75 ? 'text-peach-700' : 'text-ink'}`}>{pct == null ? '—' : `${pct}%`}</span>
+                    <span className="w-20 shrink-0 text-right">
+                      <span className={`block text-lg font-bold tabular-nums ${pct != null && pct < 75 ? 'text-peach-700' : 'text-ink'}`}>{pct == null ? '—' : `${pct}%`}</span>
                       {/* Por debajo de 75 % se acerca al límite de inasistencias. */}
-                      <span className="mt-1 block h-1 overflow-hidden rounded-full bg-brand-50">
+                      <span className="mt-1 block h-2 overflow-hidden rounded-full bg-brand-50">
                         <span className={`block h-full rounded-full ${pct != null && pct < 75 ? 'bg-peach-500' : 'bg-emerald-500'}`} style={{ width: `${pct ?? 0}%` }} />
                       </span>
                     </span>

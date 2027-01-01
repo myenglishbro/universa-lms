@@ -23,9 +23,11 @@ export default function PanelMarca({ children }) {
   return (
     <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative isolate overflow-hidden bg-gradient-to-br from-brand-100 via-brand-50 to-peach-100 lg:sticky lg:top-0 lg:h-dvh">
-        {/* Luces y textura de fondo */}
-        <div aria-hidden="true" className="absolute -left-24 -top-24 -z-10 h-80 w-80 rounded-full bg-brand-200/60 blur-3xl" />
-        <div aria-hidden="true" className="absolute -bottom-28 right-[-4rem] -z-10 h-96 w-96 rounded-full bg-peach-200/70 blur-3xl" />
+        {/* Fondo vivo: luces de color que se desplazan despacio (quietas si el equipo pide menos movimiento) y una textura de puntos. */}
+        <div aria-hidden="true" className="aurora-viva absolute -left-24 -top-24 -z-10 h-[26rem] w-[26rem] rounded-full bg-brand-200/80 blur-3xl" />
+        <div aria-hidden="true" className="aurora-viva absolute -right-24 top-[18%] -z-10 h-80 w-80 rounded-full bg-sky-200/80 blur-3xl [animation-delay:-6s] [animation-duration:18s]" />
+        <div aria-hidden="true" className="aurora-viva absolute -bottom-28 right-[-4rem] -z-10 h-[28rem] w-[28rem] rounded-full bg-peach-200/90 blur-3xl [animation-delay:-11s] [animation-duration:22s]" />
+        <div aria-hidden="true" className="aurora-viva absolute -bottom-20 -left-16 -z-10 h-80 w-80 rounded-full bg-rose-200/60 blur-3xl [animation-delay:-3s] [animation-duration:26s]" />
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 opacity-[0.35] [background-image:radial-gradient(circle,var(--color-brand-200)_1.2px,transparent_1.2px)] [background-size:26px_26px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
@@ -41,6 +43,7 @@ export default function PanelMarca({ children }) {
 
           {/* Mascota */}
           <div className="relative mt-2 flex min-h-0 flex-1 items-center justify-center lg:mt-0 lg:w-full">
+            <div aria-hidden="true" className="aro-gira absolute hidden aspect-square h-[94%] rounded-full border-2 border-dashed border-brand-200 lg:block" />
             <div aria-hidden="true" className="absolute aspect-square h-[78%] rounded-full bg-gradient-to-b from-peach-200 to-peach-100/40 blur-[2px] max-lg:h-40" />
             <img
               src="/login/mascota.webp"

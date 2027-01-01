@@ -20,6 +20,7 @@ import MatriculasSalon from './MatriculasSalon'
 import MatriculasSalonAuto from './MatriculasSalonAuto'
 import DetallesCurso, { PorAtender } from './ResumenAdmin'
 import PortadaSalon from './PortadaSalon'
+import BannerSalon, { Pastilla } from './BannerSalon'
 import { alertasSalon } from '../../lib/alertasSalon'
 import { mensajeAviso } from '../../lib/pendientesClase'
 import { porcentajeAvance } from '../../lib/asistencia'
@@ -103,38 +104,21 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
         <Icon name="back" className="h-4 w-4" /> Back to classrooms
       </button>
 
-      <header className="mb-3 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-80">
-          <p className="text-xs font-medium text-slate-400">
-            {salon.codigo}
-            {horas ? ' · Hour package' : ''}
-          </p>
-          <h1 className="text-xl font-bold leading-tight tracking-tight text-ink">{salon.nombre}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
-            <EstadoBadge estado={salon.estado} />
-            {!salon.docente ? (
-              <span className="text-peach-700">No teacher assigned</span>
-            ) : onVerDocente && salon.docenteId ? (
-              <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => onVerDocente(salon.docenteId)}>
-                {salon.docente}
-              </button>
-            ) : (
-              <span className="font-semibold text-ink">{salon.docente}</span>
-            )}
-            <span>{resumenHorario(salon.horarios).join(' / ') || 'No schedule'}</span>
-          </p>
-        </div>
-        {puedeEditar && (
+      <BannerSalon
+        sobre={`${salon.codigo}${horas ? ' · Hour package' : ''}`}
+        titulo={salon.nombre}
+        acciones={
+          puedeEditar && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
-              <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} className="flex min-h-10 items-center justify-center gap-2 rounded-full border border-brand-100 bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+              <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-brand-100 bg-white px-5 text-base font-semibold text-brand-700 hover:bg-brand-50">
                 <span aria-hidden="true" className="text-lg font-bold leading-none">⋯</span> Options
               </button>
               {/* Se oculta sin desmontarse: la descarga del Excel conserva su estado. */}
-              <div className={`absolute left-0 top-full z-30 mt-2 w-60 flex-col items-stretch gap-1 rounded-2xl border border-brand-100 bg-white p-2 shadow-xl sm:left-auto sm:right-0 ${menu ? 'flex' : 'hidden'}`}>
-                <label className="px-3 py-1 text-xs text-slate-500">
+              <div className={`absolute left-0 top-full z-30 mt-2 w-72 flex-col items-stretch text-ink [&_a]:!justify-start [&_button]:!justify-start [&_a]:!text-base [&_button]:!text-base gap-1 rounded-2xl border border-brand-100 bg-white p-2 shadow-xl sm:left-auto sm:right-0 ${menu ? 'flex' : 'hidden'}`}>
+                <label className="px-3 py-1 text-sm text-slate-600">
                   Status
-                  <select value={salon.estado} onChange={cambiarEstado} disabled={cambiando} className="mt-1 block h-9 w-full rounded-xl border border-brand-100 bg-white px-2 text-sm font-semibold text-ink" aria-label="Change status">
+                  <select value={salon.estado} onChange={cambiarEstado} disabled={cambiando} className="mt-1 block h-11 w-full rounded-xl border border-brand-100 bg-white px-2 text-base font-semibold text-ink" aria-label="Change status">
                     {estados.map((e) => (
                       <option key={e.value} value={e.value}>
                         {e.label}
@@ -161,24 +145,39 @@ Its schedule and calendar will be deleted and the teacher will be freed up.${hor
                 )}
               </div>
             </div>
-            <Button variant="secondary" onClick={onEditar}>
+            <Button variant="secondary" className="min-h-12 text-base" onClick={onEditar}>
               <Icon name="pencil" className="h-4 w-4" /> Edit
             </Button>
             {p?.porRegistrar > 0 && (
-              <Button onClick={() => ir('asistencia')}>
+              <Button className="min-h-12 !bg-peach-500 text-base !text-brand-900 hover:!bg-peach-200" onClick={() => ir('asistencia')}>
                 Record {p.porRegistrar} {p.porRegistrar === 1 ? 'class' : 'classes'}
               </Button>
             )}
           </div>
+          )
+        }
+      >
+        <EstadoBadge estado={salon.estado} />
+        {!salon.docente ? (
+          <Pastilla>No teacher assigned</Pastilla>
+        ) : onVerDocente && salon.docenteId ? (
+          <button type="button" className="rounded-full border border-brand-200 bg-white/80 px-3 py-1 font-semibold text-brand-700 underline-offset-2 hover:underline" onClick={() => onVerDocente(salon.docenteId)}>
+            {salon.docente}
+          </button>
+        ) : (
+          <Pastilla>{salon.docente}</Pastilla>
         )}
-      </header>
+        <Pastilla>
+          <Icon name="clock" className="h-4 w-4" /> {resumenHorario(salon.horarios).join(' / ') || 'No schedule'}
+        </Pastilla>
+      </BannerSalon>
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
       {otras.length > 0 && <PorAtender alertas={otras} onIr={ir} aviso={puedeEditar ? mensajeAviso(salon) : ''} />}
 
       <Tabs grande tabs={principales} mas={mas} activa={tab} onCambiar={setTab} etiqueta="Classroom sections" />
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0 pt-4">
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="salon-panel min-w-0 pt-4">
         {tab === 'resumen' && (
           <>
             {puedeEditar && (

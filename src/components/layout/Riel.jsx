@@ -32,9 +32,9 @@ export default function Riel({ base, current, onNavigate, usuario, onSignOut, ba
               to={`${base}/${destino}`}
               onClick={enlazar(onNavigate, on ? g.items[0].id : destino)}
               aria-current={on ? 'true' : undefined}
-              className={`relative flex w-[4.75rem] shrink-0 flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] transition-colors ${g.nombre === 'Settings' ? 'mt-auto' : ''} ${on ? 'bg-brand-100 font-semibold text-brand-700' : 'font-medium text-slate-500 hover:bg-brand-50 hover:text-brand-700'}`}
+              className={`relative flex w-[4.75rem] shrink-0 flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] transition-colors ${g.nombre === 'Settings' ? 'mt-auto' : ''} ${on ? 'bg-brand-100 font-semibold text-brand-700' : 'font-medium text-slate-500 hover:bg-brand-50 hover:text-brand-700'}`}
             >
-              <Icon name={iconoSeccion[g.nombre]} className="h-5 w-5" />
+              <Icon name={iconoSeccion[g.nombre]} className="h-6 w-6" />
               {g.nombre}
               {nuevos > 0 && (
                 <span aria-label={`${nuevos} unread`} className="absolute right-2 top-1 min-w-4 rounded-full bg-peach-500 px-1 text-center text-[10px] font-bold text-brand-900">
@@ -82,7 +82,7 @@ export function Subsecciones({ base, current, onNavigate, rol, badges = {} }) {
           to={`${base}/${i.id}`}
           onClick={enlazar(onNavigate, i.id)}
           aria-current={i.id === current ? 'page' : undefined}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${i.id === current ? 'bg-brand-600 text-white' : 'text-slate-500 hover:bg-brand-100 hover:text-brand-700'}`}
+          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition-colors ${i.id === current ? 'bg-brand-600 text-white' : 'text-slate-500 hover:bg-brand-100 hover:text-brand-700'}`}
         >
           {i.label}
           {badges[i.id] > 0 && <span className="rounded-full bg-peach-500 px-1.5 text-xs text-brand-900">{badges[i.id]}</span>}

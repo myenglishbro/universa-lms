@@ -126,10 +126,43 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(150%);
 }
 
+/* La página de un salón usa más ancho en pantallas grandes. */
+@media (min-width: 1024px) {
+  main:has(.salon-amplio) { max-width: 112rem; }
+}
+
 /* Escala compacta del panel y los portales en computadora (14px en vez de 16px). Todo está en rem, así que se reduce en proporción.
    La landing y el celular conservan el tamaño normal. */
 @media screen and (min-width: 1024px) {
   html:has(.fondo-aurora) {
     font-size: 87.5%;
   }
+}
+
+/* Pestañas del salón, para leer sin esfuerzo: letra un paso más grande, grises más oscuros, filtros altos y tarjetas redondeadas.
+   Sin backdrop-filter en las tarjetas: encerraría las ventanas que se abren desde dentro. */
+.salon-panel .text-\[10px\], .salon-panel .text-\[11px\] { font-size: 0.8125rem; }
+.salon-panel .text-xs { font-size: 0.875rem; line-height: 1.35rem; }
+.salon-panel .text-sm { font-size: 1rem; line-height: 1.5rem; }
+.salon-panel .text-slate-400 { color: var(--color-slate-500); }
+.salon-panel .text-slate-500 { color: var(--color-slate-600); }
+.salon-panel [role="tablist"] button { min-height: 2.75rem; padding-inline: 1.1rem; }
+.salon-panel div.rounded-2xl.border.bg-white {
+  border-radius: 1.5rem;
+  border-color: #fff;
+  background-color: rgb(255 255 255 / 0.82);
+  box-shadow: 0 1px 2px rgb(36 29 59 / 0.05), 0 18px 40px -22px rgb(74 50 173 / 0.35);
+}
+
+/* Acceso: las luces del fondo derivan despacio y un aro gira detrás de la mascota. */
+@keyframes aurora-deriva {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(9rem, 4rem) scale(1.18); }
+  66% { transform: translate(-3rem, 7rem) scale(0.9); }
+}
+@keyframes aro-vuelta { to { transform: rotate(360deg); } }
+.aurora-viva { animation: aurora-deriva 14s ease-in-out infinite; }
+.aro-gira { animation: aro-vuelta 60s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .aurora-viva, .aro-gira { animation: none; }
 }

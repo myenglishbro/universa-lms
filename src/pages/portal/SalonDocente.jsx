@@ -7,7 +7,8 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Icon from '../../components/ui/Icon'
 import Tabs from '../../components/ui/Tabs'
-import { Cabecera, Indicador } from '../../components/salones/Cabecera'
+import { Indicador } from '../../components/salones/Cabecera'
+import BannerSalon, { Pastilla } from '../../components/salones/BannerSalon'
 import EvaluacionesPanel from '../../components/evaluaciones/EvaluacionesPanel'
 import EjerciciosSalon from '../../components/ejercicios/EjerciciosSalon'
 import EstudiantesSalon from '../../components/seguimiento/EstudiantesSalon'
@@ -78,55 +79,70 @@ export default function SalonDocente({ salon, onVolver, servicio = servicioReal,
         <Icon name="back" className="h-4 w-4" /> My classrooms
       </button>
 
-      <Cabecera titulo={salon.nombre} subtitulo={`${salon.nivel || 'No level'} · ${horariosTexto(salon.horarios)}`} />
+      <BannerSalon titulo={salon.nombre}>
+        <Pastilla>{salon.nivel || 'No level'}</Pastilla>
+        <Pastilla>
+          <Icon name="clock" className="h-4 w-4" /> {horariosTexto(salon.horarios)}
+        </Pastilla>
+      </BannerSalon>
 
       {rapida && <VentanaGrabacion salonId={salon.salon_id} pendientes={pendientes} sesionInicial={rapida} servicio={servicio} onClose={() => setRapida(null)} onCambio={publicado} />}
-        {pendientes.length > 0 && (
-          <Card className="mb-4">
-            <h2 className="border-b border-slate-100 px-4 py-3 text-base font-bold text-slate-900">Classes without recording ({pendientes.length})</h2>
-            <ul className="divide-y divide-slate-100">
-              {pendientes.slice(0, 3).map((c) => (
-                <li key={c.sesion_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                  <span className="text-base font-semibold text-slate-800">
-                    Class {c.numero} · {fechaCorta(c.fecha)} <span className="font-normal text-slate-500">{hora(c.hora_inicio)}</span>
-                  </span>
-                  <Button variant="secondary" className="min-h-12 w-full text-base sm:w-auto" onClick={() => setRapida(c.sesion_id)}>
-                    <Icon name="camera" className="h-5 w-5" /> Upload recording
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+      <Tabs grande tabs={tabs} activa={pestana} onCambiar={setPestana} etiqueta="Classroom sections" />
 
-      <Libro libro={libro} className="vidrio mb-3 rounded-2xl px-5 py-3" />
+      {/* El resumen acompaña solo a «Classes»: en las demás pestañas el contenido queda a la vista sin desplazarse. */}
+      {pestana === 'clases' && (
+        <div className="pt-4">
+          <div className={`mb-4 grid gap-4 empty:hidden ${pendientes.length > 0 && libro ? 'lg:grid-cols-[1.7fr_1fr]' : ''}`}>
+            {pendientes.length > 0 && (
+              <section className="vidrio overflow-hidden rounded-3xl">
+                <h2 className="border-b border-white/80 px-6 py-4 text-lg font-bold text-ink">Classes without recording ({pendientes.length})</h2>
+                <ul className="divide-y divide-white/70">
+                  {pendientes.slice(0, 3).map((c) => (
+                    <li key={c.sesion_id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                      <span className="text-lg font-bold text-ink">
+                        Class {c.numero} · {fechaCorta(c.fecha)} <span className="font-normal text-slate-600">{hora(c.hora_inicio)}</span>
+                      </span>
+                      <Button className="min-h-12 w-full text-base sm:w-auto" onClick={() => setRapida(c.sesion_id)}>
+                        <Icon name="camera" className="h-5 w-5" /> Upload recording
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {libro && (
+              <div className="vidrio flex items-center rounded-3xl p-6">
+                <Libro libro={libro} grande />
+              </div>
+            )}
+          </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador icono="calendar" titulo="Next class" valor={<span className="text-lg">{cuando}</span>} onClick={() => irA('clases')} />
-        <Indicador icono={porRegistrar > 0 ? 'alert' : 'check'} tono={porRegistrar > 0 ? 'peach' : 'verde'} titulo="To record" valor={p ? porRegistrar : '—'} detalle={porRegistrar > 0 ? 'Tap to record attendance' : 'All up to date'} onClick={() => irA('clases')} />
-        <Indicador icono="clock" titulo="Progress" valor={<span className="text-lg">{!p ? '—' : horas ? `${minutosTexto(horas.consumidas)} of ${minutosTexto(horas.contratadas)}` : p.total ? `${p.realizadas} of ${p.total} classes` : `${p.realizadas} classes held`}</span>} pct={pct} />
-        <Indicador icono="users" titulo="Students" valor={`${salon.estudiantes} of ${salon.capacidad}`} onClick={() => irA('estudiantes')} />
-      </div>
+          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Indicador grande icono="calendar" titulo="Next class" valor={<span className="text-2xl">{cuando}</span>} onClick={() => irA('clases')} />
+            <Indicador grande icono={porRegistrar > 0 ? 'alert' : 'check'} tono={porRegistrar > 0 ? 'peach' : 'verde'} titulo="To record" valor={p ? porRegistrar : '—'} detalle={porRegistrar > 0 ? 'Tap to record attendance' : 'All up to date'} onClick={() => irA('clases')} />
+            <Indicador grande icono="clock" titulo="Progress" valor={<span className="text-2xl">{!p ? '—' : horas ? `${minutosTexto(horas.consumidas)} of ${minutosTexto(horas.contratadas)}` : p.total ? `${p.realizadas} of ${p.total} classes` : `${p.realizadas} classes held`}</span>} pct={pct} />
+            <Indicador grande icono="users" titulo="Students" valor={`${salon.estudiantes} of ${salon.capacidad}`} onClick={() => irA('estudiantes')} />
+          </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3 empty:hidden">
-        <EnlaceRecursos salonId={salon.salon_id} tarjeta />
-        <BotonCourseAdvance salonId={salon.salon_id} />
-      </div>
+          <div className="mb-4 flex flex-wrap items-center gap-3 empty:hidden">
+            <EnlaceRecursos salonId={salon.salon_id} tarjeta />
+            <BotonCourseAdvance salonId={salon.salon_id} />
+          </div>
+        </div>
+      )}
 
       {porRegistrar > 0 && pestana !== 'clases' && (
-        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-peach-50 px-4 py-3 text-sm text-peach-800">
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-peach-50 px-4 py-3 text-sm text-peach-800">
           <span>
             <strong>{porRegistrar}</strong> {porRegistrar === 1 ? 'class has' : 'classes have'} no attendance recorded yet.
           </span>
-          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => irA('clases')}>
+          <Button variant="secondary" className="min-h-11 text-base" onClick={() => irA('clases')}>
             Record now
           </Button>
         </div>
       )}
 
-      <Tabs grande tabs={tabs} activa={pestana} onCambiar={setPestana} etiqueta="Classroom sections" />
-
-      <div key={version} role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="pt-5">
+      <div key={version} role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`} className="salon-panel pt-4">
         {pestana === 'clases' ? (
           <SeguimientoSalon salonId={salon.salon_id} servicio={asistencia} portal={servicio} puedeMarcar compacto onCambio={actualizar} />
         ) : pestana === 'ejercicios' ? (

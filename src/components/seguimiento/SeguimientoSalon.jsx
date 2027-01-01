@@ -164,7 +164,7 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                     <span className="text-lg font-bold">{f.getUTCDate()}</span>
                     <span className="mt-0.5 text-[11px] font-semibold uppercase">{f.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}</span>
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-56">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                       <span className="font-semibold text-slate-900">Class {c.numero}</span>
                       <span className="text-slate-500">
@@ -192,12 +192,12 @@ export default function SeguimientoSalon({ salonId, servicio = asistenciaReal, p
                     )}
                   </div>
                   {puedeAsignar && reemplazos.datos && !marcaPorSesion.has(c.sesion_id) && !clasesPagadas.has(c.sesion_id) && (
-                    <Button variant="ghost" className="px-3 py-1.5 text-xs" onClick={() => setReemplazando(c)}>
+                    <Button variant="ghost" className="min-h-11 w-full text-sm sm:w-auto" onClick={() => setReemplazando(c)}>
                       {reemplazoPorSesion.has(c.sesion_id) ? 'Change substitute' : 'Assign substitute'}
                     </Button>
                   )}
                   {c.estado_registro !== 'proxima' && (
-                    <Button variant={urgente ? 'primary' : 'secondary'} className="px-3 py-1.5 text-xs" onClick={() => setAbierta(c)}>
+                    <Button variant={urgente ? 'primary' : 'secondary'} className="min-h-11 w-full text-sm sm:w-auto" onClick={() => setAbierta(c)}>
                       {urgente ? 'Record class' : 'View / edit'}
                     </Button>
                   )}

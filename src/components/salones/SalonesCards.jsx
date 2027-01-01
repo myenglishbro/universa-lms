@@ -8,6 +8,7 @@ import EstadoBadge from './EstadoBadge'
 import { porcentajeAvance } from '../../lib/asistencia'
 import { minutosTexto } from '../../lib/paquetes'
 import { SIN_COLOR } from '../../lib/coloresNivel'
+import { nivelEnIngles } from '../../lib/textos'
 import { diasParaFin, formatFecha, formatHorario } from '../../lib/salones'
 
 const CHIP = {
@@ -77,7 +78,7 @@ function MenuTarjeta({ salon, puedeEditar, onVer, onEditar }) {
 export default function SalonesCards({ salones, colorDe = () => SIN_COLOR, puedeEditar, onVer, onEditar }) {
   const fotos = useFotosDocentes()
   return (
-    <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4">
       {salones.map((s) => {
         const paq = s.paquete // salón de un paquete de horas: el avance se mide en horas
         const pct = paq ? porcentajeAvance(paq.consumidas, paq.contratadas) : s.progreso ? porcentajeAvance(s.progreso.realizadas, s.progreso.total) : null
@@ -101,7 +102,7 @@ export default function SalonesCards({ salones, colorDe = () => SIN_COLOR, puede
                     <span className="block truncate text-sm text-slate-500">
                       {s.docente || 'No teacher'}
                     </span>
-                    {s.nivel && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${col.chip}`}>{s.nivel}</span>}
+                    {s.nivel && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${col.chip}`}>{nivelEnIngles(s.nivel)}</span>}
                   </span>
                 </button>
                 <MenuTarjeta salon={s} puedeEditar={puedeEditar} onVer={onVer} onEditar={onEditar} />
